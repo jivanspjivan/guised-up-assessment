@@ -147,7 +147,6 @@ export function FeedScreen() {
                     >
                       <View style={styles.profileBadge}>
                         <Text style={styles.profileInitial}>J</Text>
-                        <View style={styles.onlineDot} />
                       </View>
                     </Pressable>
                   </Animated.View>
@@ -165,11 +164,12 @@ export function FeedScreen() {
                       onPressOut={() => animateHeaderAction(settingsScale, 1)}
                       style={({ pressed }) => [
                         styles.headerAction,
-                        styles.settingsButton,
                         pressed && styles.headerActionPressed,
                       ]}
                     >
-                      <Text style={styles.settingsIcon}>⚙</Text>
+                      <View style={styles.settingsSurface}>
+                        <Text style={styles.settingsIcon}>•••</Text>
+                      </View>
                     </Pressable>
                   </Animated.View>
                 </View>
@@ -307,10 +307,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
     borderColor: colors.heroAccent,
     borderRadius: 19,
-    borderWidth: 3,
+    borderWidth: 1,
     height: 38,
     justifyContent: 'center',
-    position: 'relative',
     width: 38,
   },
   headerActions: {
@@ -328,33 +327,28 @@ const styles = StyleSheet.create({
   headerActionPressed: {
     opacity: 0.72,
   },
-  settingsButton: {
+  settingsSurface: {
     alignItems: 'center',
     backgroundColor: 'rgba(255,255,255,0.11)',
     borderColor: 'rgba(255,255,255,0.18)',
-    borderRadius: radii.sm,
+    borderRadius: 19,
     borderWidth: 1,
+    height: 38,
     justifyContent: 'center',
+    width: 38,
   },
   settingsIcon: {
     color: colors.heroMuted,
-    fontSize: 16,
+    fontSize: 13,
+    fontWeight: '800',
+    letterSpacing: 1,
+    lineHeight: 16,
+    marginTop: -4,
   },
   profileInitial: {
     color: colors.white,
     fontSize: 16,
     fontWeight: '800',
-  },
-  onlineDot: {
-    backgroundColor: colors.online,
-    borderColor: colors.primaryDark,
-    borderRadius: 5,
-    borderWidth: 2,
-    bottom: -1,
-    height: 10,
-    position: 'absolute',
-    right: -1,
-    width: 10,
   },
   subtitle: {
     color: colors.heroMuted,

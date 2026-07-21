@@ -14,7 +14,7 @@ sql/                 Raw SQL assessment answers (next milestone)
 
 ## Current Status
 
-The backend API and React Native Feed Screen are implemented: Sanctum authentication, post embeddings, interactions, personalized ranking, natural-language search, pagination, inline search, reactions, and all major screen states are present. SQL challenge answers and real PostgreSQL/Python integration verification remain upcoming milestones.
+The full feed flow is implemented end to end: Sanctum authentication, post embeddings, relationship-aware ranking, semantic search, paginated feed loading, reactions, polished loading/empty/error states, and an accessible Expo mobile experience. The application has been verified against PostgreSQL with `pgvector`, the Python embedding service, and a Neon-hosted database.
 
 See [Technical Solution Document](docs/TSD.md), [Function and File Flow](docs/FUNCTION_FLOW.md), and [Git Workflow](docs/GIT_WORKFLOW.md).
 
@@ -28,7 +28,7 @@ Recommended local workflow:
 
 For running services without containers:
 
-- PHP 8.3 and Composer
+- PHP 8.3+ with `pdo_pgsql` and Composer
 - PostgreSQL 17 with pgvector
 - Python 3.12
 
@@ -67,6 +67,59 @@ For running services without containers:
 
 The Laravel image installs application dependencies during its build. On first setup, generate an application key and run migrations/seeders before using the API. Do not treat this initial Compose configuration as production deployment configuration.
 
+## Running Without Docker
+
+Start each service in a separate terminal:
+
+```bash
+# Embedding service
+cd embedding-service
+source .venv/bin/activate
+uvicorn app.main:app --host 0.0.0.0 --port 8001
+```
+
+```bash
+# Laravel API
+cd backend
+php artisan migrate --seed
+php artisan serve --host=0.0.0.0 --port=8000
+```
+
+```bash
+# Expo mobile app
+cd mobile
+npm install
+npx expo start --clear
+```
+
+For a physical phone, the laptop and phone must be reachable on the same network. Set `EXPO_PUBLIC_API_URL` in `mobile/.env` to `http://<laptop-ip>:8000/api`, then restart Metro whenever the network or IP address changes.
+
+## Neon PostgreSQL
+
+Neon can replace the local PostgreSQL service. Create a Neon project, copy its direct connection string, and configure the Git-ignored `backend/.env`:
+
+```env
+DB_CONNECTION=pgsql
+DB_URL="postgresql://<user>:<password>@<host>/<database>?sslmode=require"
+DB_SSLMODE=require
+```
+
+Enable vector support once from the Neon SQL Editor:
+
+```sql
+CREATE EXTENSION IF NOT EXISTS vector;
+```
+
+Then initialize the schema without deleting existing data:
+
+```bash
+cd backend
+php artisan config:clear
+php artisan migrate --seed
+```
+
+Never add database credentials to the mobile application, commit `.env` files, or expose a Neon connection string in screenshots or documentation. The mobile app connects only to Laravel; Laravel owns the database connection.
+
 ## Seeded Accounts
 
 After running `php artisan migrate:fresh --seed`:
@@ -76,7 +129,7 @@ After running `php artisan migrate:fresh --seed`:
 | `jivan@example.com` | `password` | `jivan` |
 | `maya@example.com` | `password` | `maya` |
 
-The seeder creates 25 posts and meaningful sample interactions from Jivan to Maya's posts.
+The seeder creates 25 posts and meaningful sample interactions from Jivan to Maya's posts. Posts created through `POST /api/posts` receive embeddings automatically. Existing seed records can be backfilled through the embedding service when exercising semantic search against a hosted database.
 
 ## Authentication API
 
@@ -106,12 +159,25 @@ Authenticated clients can now call:
 
 ## Verification Notes
 
-- `npm run typecheck --prefix mobile` passes with the generated Expo SDK 57 application.
-- The Python service source passes Python bytecode compilation.
-- Composer validation, Laravel Pint, 33 backend tests (121 assertions), and a complete SQLite migration/seed run pass.
-- PostgreSQL/pgvector and `docker compose config` still require Docker or a PostgreSQL service for integration verification.
-- Mobile TypeScript passes, Expo Doctor passes all 20 checks, and Expo produces an Android bundle successfully.
+- Laravel connects successfully to PostgreSQL/Neon with `pgvector` enabled.
+- Neon verification includes 2 users, 25 posts, 25 stored embeddings, and 15 interactions.
+- End-to-end API verification returns 20 feed items on page one, a second feed page, and 10 semantic results for `funny`.
+- Mobile TypeScript passes, Expo Doctor passes all checks, and Expo produces an Android bundle successfully.
+- The Python embedding health endpoint and Laravel API health endpoint respond successfully.
 - `npm audit` reports a moderate transitive `uuid` advisory through Expo CLI tooling. Its proposed forced remediation downgrades Expo to SDK 46, so it is not applied; reassess when Expo publishes a compatible dependency update.
+
+Run the local checks with:
+
+```bash
+cd backend
+php artisan test
+vendor/bin/pint --test
+
+cd ../mobile
+npm run typecheck
+npx expo-doctor
+npx expo export --platform android
+```
 
 ## Development Workflow
 
