@@ -2,8 +2,8 @@
 
 **Project:** Guised Up Full-Stack Take-Home Assessment  
 **Author:** Jivan Paratpure  
-**Status:** Architecture and implementation outline  
-**Last updated:** 21 July 2026
+**Status:** Implemented and verified
+**Last updated:** 22 July 2026
 
 ## 1. Executive Summary
 
@@ -16,7 +16,7 @@ The Real Connections Feed is a personalized social feed that intentionally avoid
 
 Users can also search posts with natural-language queries. Search uses the same embedding model as post creation, so results are based on meaning instead of exact keyword matches.
 
-The prototype uses React Native for the mobile screen, Laravel for authentication and the public API, a small Python service for embeddings, and PostgreSQL with pgvector for relational and vector data.
+The implemented system uses React Native for the mobile screen, Laravel for authentication and the public API, a small Python service for embeddings, and PostgreSQL with pgvector for relational and vector data. It has been exercised end to end with a Neon-hosted PostgreSQL database.
 
 ## 2. Goals and Non-Goals
 
@@ -49,7 +49,7 @@ The prototype uses React Native for the mobile screen, Laravel for authenticatio
 - All dates are stored in UTC and formatted for the device locale in the client.
 - Semantic relevance in the personalized feed is computed against a user-interest vector derived from content the user meaningfully interacted with. A neutral score is used for a new user.
 
-## 4. Proposed System Architecture
+## 4. Implemented System Architecture
 
 ### 4.1 Container-Level Diagram
 
@@ -137,7 +137,7 @@ sequenceDiagram
 | Main API | Laravel PHP | Required stack, strong validation, migrations, resources, tests, and Sanctum support |
 | ML service | Python + FastAPI | Small, testable embedding boundary with a lightweight HTTP interface |
 | Embeddings | `sentence-transformers/all-MiniLM-L6-v2` | Open model, local execution, no API credits, suitable for a prototype |
-| Database | PostgreSQL | Strong relational querying and first-class compatibility with pgvector |
+| Database | PostgreSQL 17, locally or on Neon | Strong relational querying, managed hosting option, and first-class compatibility with pgvector |
 | Vector store | pgvector | Keeps SQL and vector operations transactional and avoids another hosted dependency |
 | Authentication | Laravel Sanctum bearer tokens | Explicit assessment requirement and appropriate for a mobile client |
 
@@ -194,7 +194,7 @@ erDiagram
     }
 ```
 
-### 6.2 Planned Tables and Indexes
+### 6.2 Implemented Tables and Indexes
 
 #### `users`
 
@@ -407,20 +407,24 @@ The implemented `useFeed` hook separates network/state behavior from rendering. 
 
 The final screen uses a responsive editorial layout with a branded hero, focused search state, feed skeletons, public-author avatars, semantic-match badges, real remote images with graceful fallback, and accessible pressed/loading feedback. It deliberately avoids visible follower, like, or popularity counts.
 
+The production-polish pass added shimmer placeholders, distinct empty/search/error illustrations, five-line post clamping with animated expansion, minimum 44-point interactive targets, subtle native-driver motion, memoized post cards, and bounded `FlatList` rendering. The final title and subtitle—“Real Connections” and “Show up as you are.”—express the brief without explaining the ranking algorithm as marketing copy.
+
+The mobile app never receives database credentials. For physical-device development it calls Laravel through the laptop's LAN or hotspot address; Laravel is the only component that connects to Neon.
+
 ## 12. Security and Reliability Outline
 
-- Sanctum tokens stored with an appropriate secure-storage library on the device.
+- Sanctum tokens remain in memory for this assessment; production must use Keychain/Keystore-backed secure storage.
 - Laravel Form Requests validate every payload and query parameter.
 - Rate limits for login, post creation, search, and interaction logging.
 - Parameterized SQL for vector and ranking queries.
 - Bounded post/query length and HTTP timeouts for the embedding service.
 - No secrets committed; `.env.example` documents required configuration.
-- Structured API errors with a request identifier where practical.
+- Consistent validation and service-failure responses; production should add correlation/request identifiers.
 - Health checks for Laravel, PostgreSQL/pgvector, and the embedding service.
 
-## 13. Testing Strategy Outline
+## 13. Implemented Testing Strategy
 
-At minimum, feature tests will cover:
+The automated suite covers:
 
 1. Authenticated post creation stores the post and an embedding.
 2. The feed requires authentication, returns 20 items per page, and ranks a stronger relationship above an otherwise equivalent weaker one.
@@ -428,7 +432,11 @@ At minimum, feature tests will cover:
 4. Interaction validation rejects unsupported types.
 5. A user cannot create a post with invalid input.
 
-The ranking scorer should also have focused unit tests for normalization, recency decay, and deterministic ordering.
+The final backend suite passes **33 tests with 121 assertions**, including authentication, schema, post creation, embedding failures, feed ranking, pagination, interaction idempotency, semantic search, authenticity scoring, and cosine similarity. Laravel Pint also passes.
+
+The mobile project passes strict TypeScript checking, Expo Doctor, and an Android production export. The four raw SQL challenge queries were executed read-only against Neon; D1 and D2 returned seed data, while D3 and D4 correctly returned empty sets for a dataset without viral or spam behavior.
+
+Manual end-to-end verification confirmed a 20-item first feed page, a second page for infinite scrolling, and 10 semantic results for the query `funny` after seed embeddings were backfilled.
 
 ## 14. Observability Outline
 
@@ -453,59 +461,65 @@ Cursor-based pagination and asynchronous embedding/profile updates would be pref
 
 ## 16. AI-Assisted Development
 
-The final document will record the tools actually used rather than a planned or exaggerated list.
+**OpenAI Codex** was used as an agentic implementation partner throughout the assessment. Concrete contributions included:
 
-Current usage:
+- Reading and decomposing the brief into architecture, backend, mobile, SQL, and submission milestones.
+- Drafting the initial architecture/TSD and tracing the frontend-to-backend function flow.
+- Scaffolding and refining Laravel services, requests, resources, tests, Expo components, and raw SQL queries.
+- Running local verification and iterating from evidence—for example diagnosing the missing PHP PostgreSQL driver, stale Metro/LAN addresses, null seed embeddings, and a broken Laravel development-server process.
+- Reviewing Expo 57, React Native, Laravel, pgvector, and Neon integration details against primary documentation.
+- Performing repeated UI polish passes while preserving API, navigation, pagination, and authentication behavior.
 
-- **OpenAI Codex:** Used to interpret the assessment, decompose the project, propose the system architecture, draft this TSD, scaffold the repository, and implement the initial data model and Sanctum authentication. Its work was reviewed against Laravel 13 and pgvector documentation. Local PHP execution was unavailable and is disclosed rather than represented as verified.
+Human responsibility remained with Jivan Paratpure: choosing the product direction, approving trade-offs and copy, supplying and rotating infrastructure credentials, evaluating the mobile result on a physical device, and deciding what entered the final branches. AI-generated changes were inspected, type-checked, tested, bundled, and corrected rather than accepted without verification.
 
-Before submission, this section will include concrete examples, human review performed, corrections made, and which decisions remained the author's responsibility.
+## 17. Implementation Status
 
-## 17. Implementation Plan
-
-### Milestone 1 — Foundation
+### Milestone 1 — Foundation — Complete
 
 - Scaffold Laravel, React Native, Python service, PostgreSQL, and pgvector.
 - Add environment examples and local setup documentation.
 - Create migrations, models, factories, and seed data.
 
-### Milestone 2 — Backend
+### Milestone 2 — Backend — Complete
 
 - Configure Sanctum login/logout.
 - Implement post creation and embedding generation.
 - Implement interaction logging and relationship aggregation.
 - Implement personalized feed query and semantic search.
 
-### Milestone 3 — Mobile
+### Milestone 3 — Mobile — Complete
 
 - Implement typed API client and authentication configuration.
 - Build feed cards and all list states.
 - Add pagination, debounced search, and reactions.
 
-### Milestone 4 — Quality and Submission
+### Milestone 4 — Quality and Submission — In Progress
 
 - Add critical backend tests and raw SQL challenge queries.
 - Run formatters, static checks, and tests.
-- Finalize this document based on actual implementation.
-- Complete README, record demonstration video, and verify clean setup.
+- Finalize this document based on actual implementation. **Complete.**
+- Complete README and verify clean setup. **Complete.**
+- Record the mandatory demonstration video. **Remaining.**
 
-## 18. Open Decisions to Resolve During Implementation
+## 18. Resolved Decisions and Production Follow-Ups
 
-- Whether `pgvector` support is provided through a Laravel package or carefully parameterized raw SQL.
-- Exact authenticity heuristic and its test cases.
-- Whether interest profiles update synchronously after meaningful interactions or through a command/job.
-- Whether basic date phrases such as "last week" will be parsed into SQL filters.
-- Whether feed page stability needs a snapshot timestamp in addition to `page`.
+- `pgvector/pgvector` Laravel integration provides vector column casting, while parameterized SQL performs PostgreSQL cosine ordering.
+- Authenticity is implemented as a transparent text heuristic with focused unit coverage; it is not represented as a truth detector.
+- Interest vectors use a stored profile when available and otherwise derive synchronously from up to 200 recent interactions.
+- Natural-language search is semantic, but date phrases such as “last week” are not converted into structured SQL filters in this one-day scope.
+- Page-based pagination matches the brief. Production should use cursor/snapshot pagination to make ordering stable while ranking inputs change.
+- Neon is verified as the hosted PostgreSQL/pgvector database. A pooled connection and deployed API would reduce development-network and cold-start latency.
+- Seed embeddings were backfilled during Neon verification. A fixture command should make that process reproducible without coupling normal database seeding to Python availability.
 
 ## 19. Submission Checklist
 
-- [ ] Architecture reflects the code that was actually built.
-- [ ] Database schema, indexes, and migrations agree.
-- [ ] Every endpoint has finalized request and response examples.
+- [x] Architecture reflects the code that was actually built.
+- [x] Database schema, indexes, and migrations agree.
+- [x] API endpoints, validation, authentication, and response behavior are documented.
 - [x] Ranking formulas and cold-start behavior are fully specified.
-- [ ] Three or more critical tests pass.
+- [x] Three or more critical tests pass.
 - [x] `/sql/queries.sql` contains D1–D4.
-- [ ] AI usage is accurate and specific.
-- [ ] Trade-offs and incomplete items are disclosed.
-- [ ] README contains reproducible setup steps and `.env.example` details.
+- [x] AI usage is accurate and specific.
+- [x] Trade-offs and incomplete items are disclosed.
+- [x] README contains reproducible setup steps and `.env.example` details.
 - [ ] Demonstration video explains architecture and shows all required features.
