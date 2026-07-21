@@ -1,7 +1,16 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import {
+  Animated,
+  type NativeSyntheticEvent,
+  Pressable,
+  StyleSheet,
+  Text,
+  type TextLayoutEventData,
+  View,
+} from 'react-native';
 
 import { colors } from '../theme/colors';
+import { motion, radii, sizing, spacing, typography } from '../theme/tokens';
 import type { Post } from '../types/api';
 import { timeAgo } from '../utils/timeAgo';
 import { PostMedia } from './PostMedia';
@@ -26,8 +35,25 @@ const avatarColors = [colors.primary, colors.accent, '#556C8A', '#795B7D'] as co
 
 export function PostCard({ post, reacted, reactionPending, onReact }: Props) {
   const [expanded, setExpanded] = useState(false);
+  const [textMeasured, setTextMeasured] = useState(false);
+  const [canExpand, setCanExpand] = useState(false);
+  const reactionScale = useRef(new Animated.Value(1)).current;
   const match = post.similarity === undefined ? null : Math.round(post.similarity * 100);
-  const canExpand = post.text.length > 190;
+
+  const animateReaction = (toValue: number) => {
+    Animated.timing(reactionScale, {
+      duration: motion.fast,
+      toValue,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const measurePostText = (event: NativeSyntheticEvent<TextLayoutEventData>) => {
+    if (!textMeasured) {
+      setCanExpand(event.nativeEvent.lines.length > 5);
+      setTextMeasured(true);
+    }
+  };
 
   return (
     <View style={styles.card}>
@@ -61,13 +87,17 @@ export function PostCard({ post, reacted, reactionPending, onReact }: Props) {
         )}
       </View>
 
-      <Text numberOfLines={expanded ? undefined : 5} style={styles.body}>
+      <Text
+        numberOfLines={textMeasured && !expanded ? 5 : undefined}
+        onTextLayout={measurePostText}
+        style={styles.body}
+      >
         {post.text}
       </Text>
       {canExpand ? (
         <Pressable
+          accessibilityLabel={expanded ? 'Show less post text' : 'Read more post text'}
           accessibilityRole="button"
-          hitSlop={8}
           onPress={() => setExpanded((current) => !current)}
           style={({ pressed }) => [styles.readMoreButton, pressed && styles.pressed]}
         >
@@ -78,26 +108,32 @@ export function PostCard({ post, reacted, reactionPending, onReact }: Props) {
       {post.image_url ? <PostMedia uri={post.image_url} /> : null}
 
       <View style={styles.footer}>
-        <Pressable
-          accessibilityLabel={reacted ? 'Reacted to post' : 'React to post'}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: reactionPending, selected: reacted }}
-          disabled={reactionPending || reacted}
-          onPress={() => onReact(post.id)}
-          style={({ pressed }) => [
-            styles.reactionButton,
-            reacted && styles.reactionButtonActive,
-            pressed && styles.pressed,
-          ]}
-        >
-          <Text style={[styles.heart, reacted && styles.heartActive]}>
-            {reacted ? '♥' : '♡'}
-          </Text>
-          <Text style={[styles.reactionLabel, reacted && styles.reactionLabelActive]}>
-            {reactionPending ? 'Saving…' : reacted ? 'Felt' : 'Feel this'}
-          </Text>
-        </Pressable>
-        <Text style={styles.authenticityLabel}>REAL, NOT POPULAR</Text>
+        <Animated.View style={{ transform: [{ scale: reactionScale }] }}>
+          <Pressable
+            accessibilityLabel={reacted ? 'Reacted to post' : 'React to post'}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: reactionPending, selected: reacted }}
+            disabled={reactionPending || reacted}
+            onPress={() => onReact(post.id)}
+            onPressIn={() => animateReaction(0.95)}
+            onPressOut={() => animateReaction(1)}
+            style={({ pressed }) => [
+              styles.reactionButton,
+              reacted && styles.reactionButtonActive,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={[styles.heart, reacted && styles.heartActive]}>
+              {reacted ? '♥' : '♡'}
+            </Text>
+            <Text style={[styles.reactionLabel, reacted && styles.reactionLabelActive]}>
+              {reactionPending ? 'Saving…' : reacted ? 'Felt' : 'Feel this'}
+            </Text>
+          </Pressable>
+        </Animated.View>
+        <View accessibilityLabel="Real, not popular" style={styles.authenticityBadge}>
+          <Text numberOfLines={1} style={styles.authenticityLabel}>REAL, NOT POPULAR</Text>
+        </View>
       </View>
     </View>
   );
@@ -107,15 +143,15 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
     borderColor: colors.border,
-    borderRadius: 24,
+    borderRadius: radii.lg,
     borderWidth: 1,
-    marginBottom: 14,
-    padding: 19,
+    marginBottom: spacing.md,
+    padding: spacing.md,
     shadowColor: colors.ink,
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.075,
-    shadowRadius: 18,
-    elevation: 3,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.035,
+    shadowRadius: 8,
+    elevation: 1,
   },
   topAccent: {
     backgroundColor: colors.primary,
@@ -150,7 +186,7 @@ const styles = StyleSheet.create({
   },
   authorCopy: {
     flex: 1,
-    marginLeft: 14,
+    marginLeft: spacing.sm,
     minWidth: 0,
   },
   name: {
@@ -161,14 +197,14 @@ const styles = StyleSheet.create({
   meta: {
     color: colors.inkMuted,
     fontSize: 12,
-    marginTop: 3,
+    marginTop: spacing.xxs,
   },
   matchBadge: {
     backgroundColor: colors.primarySoft,
-    borderRadius: 12,
-    marginLeft: 8,
-    paddingHorizontal: 9,
-    paddingVertical: 6,
+    borderRadius: radii.sm,
+    marginLeft: spacing.xs,
+    paddingHorizontal: spacing.xs,
+    paddingVertical: spacing.xxs,
   },
   matchText: {
     color: colors.primaryDark,
@@ -177,42 +213,45 @@ const styles = StyleSheet.create({
   },
   forYouBadge: {
     alignItems: 'center',
-    backgroundColor: '#F1F5F2',
-    borderColor: '#E2EAE6',
-    borderRadius: 11,
+    backgroundColor: colors.primaryMist,
+    borderColor: colors.primaryMistBorder,
+    borderRadius: radii.sm,
     borderWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
-    marginLeft: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
+    marginLeft: spacing.xs,
+    minHeight: 20,
+    paddingHorizontal: spacing.xs,
+    paddingVertical: 2,
   },
   forYouDot: {
     backgroundColor: colors.primary,
     borderRadius: 3,
-    height: 5,
-    marginRight: 5,
-    width: 5,
+    height: 4,
+    marginRight: 4,
+    width: 4,
   },
   forYouText: {
     color: colors.inkMuted,
     fontSize: 9,
-    fontWeight: '600',
+    fontWeight: '500',
   },
   body: {
     color: colors.ink,
-    fontSize: 17,
-    lineHeight: 26,
-    marginTop: 17,
+    fontSize: typography.body,
+    lineHeight: 24,
+    marginTop: spacing.md,
   },
   readMoreButton: {
     alignSelf: 'flex-start',
-    marginTop: 7,
-    paddingVertical: 3,
+    justifyContent: 'center',
+    marginBottom: -8,
+    marginTop: -4,
+    minHeight: sizing.minimumTouchTarget,
   },
   readMoreText: {
     color: colors.primary,
-    fontSize: 12,
-    fontWeight: '800',
+    fontSize: 11,
+    fontWeight: '500',
   },
   footer: {
     alignItems: 'center',
@@ -220,24 +259,26 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
     justifyContent: 'flex-start',
-    marginTop: 18,
-    paddingTop: 13,
+    marginTop: spacing.sm,
+    minHeight: 48,
+    paddingTop: spacing.xs,
   },
   reactionButton: {
     alignItems: 'center',
     borderRadius: 16,
     flexDirection: 'row',
-    marginLeft: -7,
-    paddingHorizontal: 8,
-    paddingVertical: 7,
+    marginLeft: -8,
+    minHeight: sizing.minimumTouchTarget,
+    paddingHorizontal: spacing.xs,
   },
   reactionButtonActive: {
     backgroundColor: colors.dangerSoft,
   },
   heart: {
     color: colors.inkMuted,
-    fontSize: 25,
-    marginRight: 7,
+    fontSize: 27,
+    lineHeight: 28,
+    marginRight: spacing.xs,
   },
   heartActive: {
     color: colors.danger,
@@ -250,15 +291,21 @@ const styles = StyleSheet.create({
   reactionLabelActive: {
     color: colors.danger,
   },
+  authenticityBadge: {
+    alignItems: 'center',
+    backgroundColor: colors.primaryMist,
+    borderRadius: radii.sm,
+    flexShrink: 1,
+    marginLeft: spacing.sm,
+    minHeight: 24,
+    paddingHorizontal: spacing.xs,
+    justifyContent: 'center',
+  },
   authenticityLabel: {
-    borderLeftColor: colors.border,
-    borderLeftWidth: StyleSheet.hairlineWidth,
     color: colors.primary,
     fontSize: 9,
     fontWeight: '800',
     letterSpacing: 1.15,
-    marginLeft: 16,
-    paddingLeft: 16,
   },
   pressed: {
     opacity: 0.65,

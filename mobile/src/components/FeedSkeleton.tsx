@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { colors } from '../theme/colors';
+import { radii, spacing } from '../theme/tokens';
 
 function SkeletonCard() {
   return (
@@ -37,10 +38,10 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
     borderColor: colors.border,
-    borderRadius: 24,
+    borderRadius: radii.lg,
     borderWidth: 1,
-    marginBottom: 14,
-    padding: 18,
+    marginBottom: spacing.md,
+    padding: spacing.md,
   },
   row: {
     alignItems: 'center',
