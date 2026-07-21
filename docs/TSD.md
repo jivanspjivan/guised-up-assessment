@@ -405,6 +405,8 @@ In production, this signal would require user research, fairness review, abuse a
 
 The implemented `useFeed` hook separates network/state behavior from rendering. It automatically obtains a development Sanctum token, loads page one, appends later pages without duplicate IDs, debounces search by 400 ms, aborts stale search requests, and applies optimistic reactions with rollback. Tokens remain in memory for the assessment; production must use an explicit login flow and secure device storage.
 
+The final screen uses a responsive editorial layout with a branded hero, focused search state, feed skeletons, public-author avatars, semantic-match badges, real remote images with graceful fallback, and accessible pressed/loading feedback. It deliberately avoids visible follower, like, or popularity counts.
+
 ## 12. Security and Reliability Outline
 
 - Sanctum tokens stored with an appropriate secure-storage library on the device.

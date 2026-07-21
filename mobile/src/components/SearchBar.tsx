@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { colors } from '../theme/colors';
 
@@ -9,24 +10,28 @@ type Props = {
 };
 
 export function SearchBar({ value, onChangeText, loading }: Props) {
+  const [focused, setFocused] = useState(false);
+
   return (
-    <View style={styles.container}>
-      <Text style={styles.icon} accessibilityElementsHidden>
-        ⌕
-      </Text>
+    <View style={[styles.container, focused && styles.containerFocused]}>
+      <View style={styles.iconWrap} accessibilityElementsHidden>
+        <Text style={styles.icon}>⌕</Text>
+      </View>
       <TextInput
         accessibilityLabel="Search posts by meaning"
         autoCapitalize="none"
         autoCorrect
+        onBlur={() => setFocused(false)}
         onChangeText={onChangeText}
+        onFocus={() => setFocused(true)}
         placeholder="Try “funny travel stories”"
-        placeholderTextColor={colors.inkMuted}
+        placeholderTextColor="#59645F"
         returnKeyType="search"
         selectionColor={colors.primary}
         style={styles.input}
         value={value}
       />
-      {loading ? <Text style={styles.searching}>•••</Text> : null}
+      {loading ? <ActivityIndicator color={colors.primary} size="small" /> : null}
       {value.length > 0 && !loading ? (
         <Pressable
           accessibilityLabel="Clear search"
@@ -50,26 +55,38 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     borderWidth: 1,
     flexDirection: 'row',
-    minHeight: 54,
-    paddingHorizontal: 15,
+    minHeight: 50,
+    paddingHorizontal: 12,
+    shadowColor: colors.ink,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.04,
+    shadowRadius: 12,
+    elevation: 1,
+  },
+  containerFocused: {
+    borderColor: colors.primary,
+    borderWidth: 1.5,
+    shadowOpacity: 0.08,
+  },
+  iconWrap: {
+    alignItems: 'center',
+    backgroundColor: colors.primarySoft,
+    borderRadius: 13,
+    height: 30,
+    justifyContent: 'center',
+    marginRight: 8,
+    width: 30,
   },
   icon: {
     color: colors.primary,
-    fontSize: 27,
-    marginRight: 8,
-    marginTop: -3,
+    fontSize: 19,
+    marginTop: -2,
   },
   input: {
     color: colors.ink,
     flex: 1,
-    fontSize: 15,
-    paddingVertical: 13,
-  },
-  searching: {
-    color: colors.primary,
-    fontSize: 17,
-    fontWeight: '800',
-    letterSpacing: 1,
+    fontSize: 14,
+    paddingVertical: 10,
   },
   clearButton: {
     alignItems: 'center',

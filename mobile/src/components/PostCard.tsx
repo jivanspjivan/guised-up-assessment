@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '../theme/colors';
 import type { Post } from '../types/api';
 import { timeAgo } from '../utils/timeAgo';
+import { PostMedia } from './PostMedia';
 
 type Props = {
   post: Post;
@@ -20,13 +22,23 @@ function initials(name: string): string {
     .join('');
 }
 
+const avatarColors = [colors.primary, colors.accent, '#556C8A', '#795B7D'] as const;
+
 export function PostCard({ post, reacted, reactionPending, onReact }: Props) {
+  const [expanded, setExpanded] = useState(false);
   const match = post.similarity === undefined ? null : Math.round(post.similarity * 100);
+  const canExpand = post.text.length > 190;
 
   return (
     <View style={styles.card}>
+      <View style={styles.topAccent} />
       <View style={styles.authorRow}>
-        <View style={styles.avatar}>
+        <View
+          style={[
+            styles.avatar,
+            { backgroundColor: avatarColors[post.author.id % avatarColors.length] },
+          ]}
+        >
           <Text style={styles.avatarText}>{initials(post.author.name)}</Text>
         </View>
         <View style={styles.authorCopy}>
@@ -41,17 +53,29 @@ export function PostCard({ post, reacted, reactionPending, onReact }: Props) {
           <View style={styles.matchBadge}>
             <Text style={styles.matchText}>{match}% match</Text>
           </View>
-        ) : null}
+        ) : (
+          <View style={styles.forYouBadge}>
+            <View style={styles.forYouDot} />
+            <Text style={styles.forYouText}>For you</Text>
+          </View>
+        )}
       </View>
 
-      <Text style={styles.body}>{post.text}</Text>
-
-      {post.image_url ? (
-        <View style={styles.imagePlaceholder}>
-          <Text style={styles.imageMark}>◎</Text>
-          <Text style={styles.imageText}>Shared a real moment</Text>
-        </View>
+      <Text numberOfLines={expanded ? undefined : 5} style={styles.body}>
+        {post.text}
+      </Text>
+      {canExpand ? (
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={8}
+          onPress={() => setExpanded((current) => !current)}
+          style={({ pressed }) => [styles.readMoreButton, pressed && styles.pressed]}
+        >
+          <Text style={styles.readMoreText}>{expanded ? 'Show less' : 'Read more'}</Text>
+        </Pressable>
       ) : null}
+
+      {post.image_url ? <PostMedia uri={post.image_url} /> : null}
 
       <View style={styles.footer}>
         <Pressable
@@ -86,12 +110,23 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     borderWidth: 1,
     marginBottom: 14,
-    padding: 18,
+    padding: 19,
     shadowColor: colors.ink,
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.05,
-    shadowRadius: 16,
-    elevation: 2,
+    shadowOpacity: 0.075,
+    shadowRadius: 18,
+    elevation: 3,
+  },
+  topAccent: {
+    backgroundColor: colors.primary,
+    borderBottomLeftRadius: 4,
+    borderBottomRightRadius: 4,
+    height: 3,
+    left: 20,
+    opacity: 0.78,
+    position: 'absolute',
+    top: 0,
+    width: 42,
   },
   authorRow: {
     alignItems: 'center',
@@ -100,10 +135,12 @@ const styles = StyleSheet.create({
   avatar: {
     alignItems: 'center',
     backgroundColor: colors.primary,
-    borderRadius: 21,
-    height: 42,
+    borderColor: colors.white,
+    borderRadius: 22,
+    borderWidth: 2,
+    height: 44,
     justifyContent: 'center',
-    width: 42,
+    width: 44,
   },
   avatarText: {
     color: colors.white,
@@ -113,7 +150,7 @@ const styles = StyleSheet.create({
   },
   authorCopy: {
     flex: 1,
-    marginLeft: 11,
+    marginLeft: 14,
     minWidth: 0,
   },
   name: {
@@ -138,37 +175,51 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '800',
   },
+  forYouBadge: {
+    alignItems: 'center',
+    backgroundColor: '#F1F5F2',
+    borderColor: '#E2EAE6',
+    borderRadius: 11,
+    borderWidth: StyleSheet.hairlineWidth,
+    flexDirection: 'row',
+    marginLeft: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+  },
+  forYouDot: {
+    backgroundColor: colors.primary,
+    borderRadius: 3,
+    height: 5,
+    marginRight: 5,
+    width: 5,
+  },
+  forYouText: {
+    color: colors.inkMuted,
+    fontSize: 9,
+    fontWeight: '600',
+  },
   body: {
     color: colors.ink,
     fontSize: 17,
     lineHeight: 26,
     marginTop: 17,
   },
-  imagePlaceholder: {
-    alignItems: 'center',
-    backgroundColor: colors.primarySoft,
-    borderRadius: 18,
-    flexDirection: 'row',
-    marginTop: 15,
-    minHeight: 76,
-    paddingHorizontal: 18,
+  readMoreButton: {
+    alignSelf: 'flex-start',
+    marginTop: 7,
+    paddingVertical: 3,
   },
-  imageMark: {
+  readMoreText: {
     color: colors.primary,
-    fontSize: 28,
-    marginRight: 11,
-  },
-  imageText: {
-    color: colors.primaryDark,
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: 12,
+    fontWeight: '800',
   },
   footer: {
     alignItems: 'center',
     borderTopColor: colors.border,
     borderTopWidth: StyleSheet.hairlineWidth,
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-start',
     marginTop: 18,
     paddingTop: 13,
   },
@@ -185,7 +236,7 @@ const styles = StyleSheet.create({
   },
   heart: {
     color: colors.inkMuted,
-    fontSize: 22,
+    fontSize: 25,
     marginRight: 7,
   },
   heartActive: {
@@ -200,10 +251,14 @@ const styles = StyleSheet.create({
     color: colors.danger,
   },
   authenticityLabel: {
+    borderLeftColor: colors.border,
+    borderLeftWidth: StyleSheet.hairlineWidth,
     color: colors.primary,
     fontSize: 9,
     fontWeight: '800',
     letterSpacing: 1.15,
+    marginLeft: 16,
+    paddingLeft: 16,
   },
   pressed: {
     opacity: 0.65,
