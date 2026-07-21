@@ -1,0 +1,169 @@
+# Function and File Flow
+
+This document follows each user action from the React Native application to Laravel, Python, PostgreSQL, and back to the UI.
+
+## 1. Create Post Flow
+
+The React Native post composer will be added during the mobile feature. Its API client should call the already implemented backend contract.
+
+```text
+React Native post form
+  ↓ calls createPost(payload)
+mobile/src/api/posts.ts                         (future mobile file)
+  ↓ HTTP POST /api/posts + Bearer token
+backend/routes/api.php
+  ↓ matches Route::post('/posts', ...)
+Laravel auth:sanctum middleware
+  ↓ authenticates token and attaches User to Request
+backend/app/Http/Requests/Posts/StorePostRequest.php
+  ↓ StorePostRequest::rules()
+  ↓ validates text and optional image_url
+backend/app/Http/Controllers/Api/PostController.php
+  ↓ PostController::store()
+  ├─ calls AuthenticityScorer::score()
+  │    backend/app/Services/Posts/AuthenticityScorer.php
+  │
+  ├─ calls EmbeddingClient::embed()
+  │    backend/app/Services/Embeddings/EmbeddingClient.php
+  │      ↓ HTTP POST /embed
+  │    embedding-service/app/main.py
+  │      ↓ embed()
+  │      ↓ get_model().encode()
+  │      ↓ returns 384 floats + model name
+  │
+  └─ calls User::posts()->create()
+       backend/app/Models/User.php
+       backend/app/Models/Post.php
+         ↓ INSERT
+       PostgreSQL posts table
+
+backend/app/Http/Resources/PostResource.php
+  ↓ PostResource::toArray()
+Laravel returns HTTP 201 JSON
+  ↓
+React Native inserts the returned post into its UI state
+```
+
+### Important failure behavior
+
+`EmbeddingClient::embed()` runs before `User::posts()->create()`. If the Python service is unavailable, times out, returns a non-success response, or returns a vector other than 384 dimensions, `EmbeddingServiceException` produces HTTP `503`. No post is inserted.
+
+### Request
+
+```json
+{
+  "text": "I got lost during my first solo trip, but someone helped me find the station.",
+  "image_url": "https://example.com/trip.jpg"
+}
+```
+
+### Successful response
+
+```json
+{
+  "data": {
+    "id": 26,
+    "text": "I got lost during my first solo trip, but someone helped me find the station.",
+    "image_url": "https://example.com/trip.jpg",
+    "authenticity_score": 0.72,
+    "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+    "author": {
+      "id": 1,
+      "name": "Jivan Paratpure",
+      "username": "jivan",
+      "email": "jivan@example.com"
+    },
+    "created_at": "2026-07-21T12:00:00.000000Z",
+    "updated_at": "2026-07-21T12:00:00.000000Z"
+  }
+}
+```
+
+The embedding itself is intentionally excluded from the response because sending 384 numbers to the phone is unnecessary.
+
+## 2. Interaction Flow
+
+```text
+React Native post card
+  ↓ user views, replies, or taps reaction
+mobile/src/api/interactions.ts                  (future mobile file)
+  ↓ HTTP POST /api/interactions + Bearer token
+backend/routes/api.php
+  ↓ matches Route::post('/interactions', ...)
+Laravel auth:sanctum middleware
+  ↓ authenticates user
+backend/app/Http/Requests/Interactions/StoreInteractionRequest.php
+  ↓ StoreInteractionRequest::rules()
+  ↓ validates post_id exists and type is view/reply/reaction
+backend/app/Http/Controllers/Api/InteractionController.php
+  ↓ InteractionController::store()
+  ├─ reaction → User::interactions()->firstOrCreate()
+  └─ view/reply → User::interactions()->create()
+       ↓
+backend/app/Models/Interaction.php
+       ↓ INSERT or SELECT existing reaction
+PostgreSQL interactions table
+       ↓
+backend/app/Http/Resources/InteractionResource.php
+       ↓ InteractionResource::toArray()
+Laravel returns JSON
+  ↓
+React Native updates the post card state
+```
+
+### Why reactions and views behave differently
+
+- A reaction is idempotent. The first request creates it and returns `201`; repeating the same request returns the existing interaction with `200`.
+- Views and replies represent events. Repeating them creates another row and returns `201`.
+- PostgreSQL also has a partial unique index for reactions, protecting against two simultaneous duplicate requests.
+
+### Request
+
+```json
+{
+  "post_id": 12,
+  "type": "reaction"
+}
+```
+
+### Response
+
+```json
+{
+  "data": {
+    "id": 42,
+    "post_id": 12,
+    "user_id": 1,
+    "type": "reaction",
+    "created_at": "2026-07-21T12:05:00.000000Z"
+  }
+}
+```
+
+## 3. Authentication Before Both Flows
+
+```text
+React Native login screen
+  ↓ POST /api/login
+backend/routes/api.php
+  ↓ AuthController::login()
+backend/app/Http/Requests/Auth/LoginRequest.php
+  ↓ validates credentials
+backend/app/Http/Controllers/Api/AuthController.php
+  ↓ verifies password
+  ↓ User::createToken()
+Sanctum personal_access_tokens table
+  ↓
+Bearer token returned to React Native
+  ↓
+React Native sends Authorization: Bearer <token> on protected calls
+```
+
+## 4. Relevant Configuration
+
+- `backend/config/services.php` supplies the embedding URL, timeout, and required dimensions.
+- `backend/.env.example` documents the configurable values.
+- `backend/app/Exceptions/EmbeddingServiceException.php` converts embedding failures into safe `503` JSON responses.
+- `backend/routes/api.php` is the central map from URLs to controller functions.
+- `backend/tests/Feature/Posts/CreatePostTest.php` verifies the complete Laravel post flow with a mocked Python response.
+- `backend/tests/Feature/Interactions/CreateInteractionTest.php` verifies interaction validation, repeatable events, and idempotent reactions.

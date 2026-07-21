@@ -281,7 +281,15 @@ Accept: application/json
 
 Invalid credentials return `422` with the same generic message whether the email or password is wrong. Login is rate-limited to six attempts per minute. `POST /api/logout` revokes only the token used for the current request, allowing a user to remain signed in on other devices.
 
-Detailed request/response contracts for posts, feed, search, and interactions will be finalized with their endpoint implementations.
+### 7.2 Create Post Contract
+
+`POST /api/posts` accepts required `text` (1–5,000 characters) and an optional HTTP(S) `image_url`. The endpoint validates the request, obtains a 384-dimensional embedding from Python, calculates the prototype authenticity score, and stores the post. It returns `201`; embedding failure returns `503` without inserting a post.
+
+### 7.3 Interaction Contract
+
+`POST /api/interactions` accepts an existing `post_id` and `type` of `view`, `reply`, or `reaction`. Views and replies create repeatable event rows and return `201`. A reaction is idempotent: its first request returns `201`, while a duplicate returns the original interaction with `200`.
+
+Detailed request/response contracts for feed and search will be finalized with their endpoint implementations.
 
 ## 8. Feed Ranking Design Outline
 
