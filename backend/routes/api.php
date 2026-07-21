@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\FeedController;
 use App\Http\Controllers\Api\InteractionController;
 use App\Http\Controllers\Api\PostController;
 use App\Http\Resources\UserResource;
@@ -15,4 +16,5 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::post('/posts', [PostController::class, 'store']);
     Route::post('/interactions', [InteractionController::class, 'store']);
+    Route::get('/feed', [FeedController::class, 'index']);
 });

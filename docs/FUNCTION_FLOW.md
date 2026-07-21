@@ -159,7 +159,40 @@ Bearer token returned to React Native
 React Native sends Authorization: Bearer <token> on protected calls
 ```
 
-## 4. Relevant Configuration
+## 4. Personalized Feed Flow
+
+```text
+React Native FeedScreen
+  ↓ calls getFeed(page) (future mobile API client)
+  ↓ GET /api/feed?page=1 + Bearer token
+backend/routes/api.php
+  ↓ FeedController::index()
+backend/app/Http/Requests/Feed/FeedRequest.php
+  ↓ validates page is a positive integer
+backend/app/Services/Feed/PersonalizedFeed.php
+  ├─ RelationshipDepthCalculator::forUser()
+  │    ↓ weights views=1, reactions=3, replies=5
+  │    ↓ older interactions gradually lose strength
+  ├─ UserInterestResolver::forUser()
+  │    ↓ loads stored interest vector or derives one from interactions
+  ├─ loads at most 500 posts from the last 90 days
+  └─ FeedRanker::score() for every candidate
+       ├─ 30% authenticity
+       ├─ 30% relationship
+       ├─ 25% semantic similarity
+       └─ 15% recency
+         ↓
+sort by total score, creation time, and post ID
+  ↓ paginate 20 posts
+backend/app/Http/Resources/FeedPostResource.php
+  ↓ returns posts + ranking breakdown + pagination metadata
+React Native FlatList
+  ↓ displays page and requests the next page near the bottom
+```
+
+Relationship depth is calculated per author, not per globally popular post. For example, if Jivan recently replies to Maya several times, Maya's posts receive a stronger relationship signal only in Jivan's feed.
+
+## 5. Relevant Configuration
 
 - `backend/config/services.php` supplies the embedding URL, timeout, and required dimensions.
 - `backend/.env.example` documents the configurable values.
@@ -167,3 +200,5 @@ React Native sends Authorization: Bearer <token> on protected calls
 - `backend/routes/api.php` is the central map from URLs to controller functions.
 - `backend/tests/Feature/Posts/CreatePostTest.php` verifies the complete Laravel post flow with a mocked Python response.
 - `backend/tests/Feature/Interactions/CreateInteractionTest.php` verifies interaction validation, repeatable events, and idempotent reactions.
+- `backend/config/feed.php` contains all feed weights, decay periods, limits, and interaction values.
+- `backend/tests/Feature/Feed/PersonalizedFeedTest.php` verifies relationship, semantic, recency, age filtering, authentication, and pagination behavior.

@@ -99,6 +99,7 @@ Authenticated clients can now call:
 
 - `POST /api/posts` with `text` and optional `image_url`. Laravel scores the post, requests a 384-dimensional Python embedding, and returns the created post.
 - `POST /api/interactions` with `post_id` and `type`. Supported types are `view`, `reply`, and `reaction`; reactions are idempotent.
+- `GET /api/feed?page=1` returns 20 posts per page ranked by authenticity, relationship depth, semantic relevance, and recency.
 
 ## Verification Notes
 
