@@ -1,0 +1,15 @@
+export const colors = {
+  canvas: '#F5F1E8',
+  surface: '#FFFDF8',
+  surfaceMuted: '#ECE7DC',
+  ink: '#18231F',
+  inkMuted: '#68736E',
+  primary: '#286252',
+  primaryDark: '#19483D',
+  primarySoft: '#DCEBE5',
+  accent: '#D77D4B',
+  border: '#DDD7CB',
+  danger: '#A8423A',
+  dangerSoft: '#F9E3DF',
+  white: '#FFFFFF',
+} as const;

@@ -14,7 +14,7 @@ sql/                 Raw SQL assessment answers (next milestone)
 
 ## Current Status
 
-The backend API is implemented through semantic search: Sanctum authentication, feed-domain migrations, post creation with Python embeddings, interaction logging, personalized feed ranking, and natural-language search are present. SQL challenge answers and the final React Native feed screen remain upcoming milestones.
+The backend API and React Native Feed Screen are implemented: Sanctum authentication, post embeddings, interactions, personalized ranking, natural-language search, pagination, inline search, reactions, and all major screen states are present. SQL challenge answers and real PostgreSQL/Python integration verification remain upcoming milestones.
 
 See [Technical Solution Document](docs/TSD.md), [Function and File Flow](docs/FUNCTION_FLOW.md), and [Git Workflow](docs/GIT_WORKFLOW.md).
 
@@ -63,6 +63,8 @@ For running services without containers:
    npm start
    ```
 
+   Use `http://10.0.2.2:8000/api` for an Android emulator or your computer's LAN IP for a physical device. See `mobile/README.md` for details.
+
 The Laravel image installs application dependencies during its build. On first setup, generate an application key and run migrations/seeders before using the API. Do not treat this initial Compose configuration as production deployment configuration.
 
 ## Seeded Accounts
@@ -108,6 +110,7 @@ Authenticated clients can now call:
 - The Python service source passes Python bytecode compilation.
 - Composer validation, Laravel Pint, 33 backend tests (121 assertions), and a complete SQLite migration/seed run pass.
 - PostgreSQL/pgvector and `docker compose config` still require Docker or a PostgreSQL service for integration verification.
+- Mobile TypeScript passes, Expo Doctor passes all 20 checks, and Expo produces an Android bundle successfully.
 - `npm audit` reports a moderate transitive `uuid` advisory through Expo CLI tooling. Its proposed forced remediation downgrades Expo to SDK 46, so it is not applied; reassess when Expo publishes a compatible dependency update.
 
 ## Development Workflow

@@ -393,7 +393,7 @@ In production, this signal would require user research, fairness review, abuse a
 - The service is not exposed publicly in production; only Laravel can reach it.
 - Model changes require versioning and background re-embedding.
 
-## 11. React Native Feed Screen Outline
+## 11. React Native Feed Screen
 
 - A search bar with debounced requests.
 - A `FlatList` showing avatar placeholder, username, body, relative time, and reaction control.
@@ -402,6 +402,8 @@ In production, this signal would require user research, fairness review, abuse a
 - Separate initial-loading, pagination-loading, empty, no-results, and error states.
 - Optimistic reaction feedback with rollback if the request fails.
 - A small API client layer and typed request/response models rather than networking directly inside visual components.
+
+The implemented `useFeed` hook separates network/state behavior from rendering. It automatically obtains a development Sanctum token, loads page one, appends later pages without duplicate IDs, debounces search by 400 ms, aborts stale search requests, and applies optimistic reactions with rollback. Tokens remain in memory for the assessment; production must use an explicit login flow and secure device storage.
 
 ## 12. Security and Reliability Outline
 

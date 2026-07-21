@@ -162,8 +162,9 @@ React Native sends Authorization: Bearer <token> on protected calls
 ## 4. Personalized Feed Flow
 
 ```text
-React Native FeedScreen
-  ↓ calls getFeed(page) (future mobile API client)
+mobile/src/screens/FeedScreen.tsx
+  ↓ useFeed() calls fetchFeed(page)
+mobile/src/api/feed.ts
   ↓ GET /api/feed?page=1 + Bearer token
 backend/routes/api.php
   ↓ FeedController::index()
@@ -186,7 +187,7 @@ sort by total score, creation time, and post ID
   ↓ paginate 20 posts
 backend/app/Http/Resources/FeedPostResource.php
   ↓ returns posts + ranking breakdown + pagination metadata
-React Native FlatList
+FeedScreen FlatList
   ↓ displays page and requests the next page near the bottom
 ```
 
@@ -195,8 +196,10 @@ Relationship depth is calculated per author, not per globally popular post. For 
 ## 5. Semantic Search Flow
 
 ```text
-React Native search bar
-  ↓ calls searchPosts(query) (future mobile API client)
+mobile/src/components/SearchBar.tsx
+  ↓ useFeed() waits 400ms after typing
+  ↓ calls searchPosts(query)
+mobile/src/api/search.ts
   ↓ GET /api/search?q=funny travel stories + Bearer token
 backend/routes/api.php
   ↓ auth:sanctum + throttle:30,1
@@ -214,11 +217,25 @@ backend/app/Services/Search/SemanticPostSearch.php
   ↓ limits results to 10
 backend/app/Http/Resources/SearchResultResource.php
   ↓ returns post, public author, and normalized similarity
-React Native FeedScreen
+mobile/src/screens/FeedScreen.tsx
   ↓ replaces the inline list with search results
 ```
 
 The SQLite test environment cannot run pgvector, so `SemanticPostSearch` has a bounded in-memory fallback using `CosineSimilarity::normalized()`. Feed ranking reuses the same cosine service, preventing the feed and search features from calculating semantic closeness differently.
+
+### Mobile reaction call
+
+```text
+mobile/src/components/PostCard.tsx
+  ↓ user taps “Feel this”
+mobile/src/hooks/useFeed.ts
+  ↓ marks the post reacted immediately
+mobile/src/api/interactions.ts
+  ↓ POST /api/interactions
+Laravel interaction flow (section 2)
+  ↓ success keeps the optimistic state
+  ↓ failure removes it and shows an inline error
+```
 
 ## 6. Relevant Configuration
 
