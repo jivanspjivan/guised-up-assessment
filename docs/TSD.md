@@ -1,0 +1,459 @@
+# Real Connections Feed — Technical Solution Document
+
+**Project:** Guised Up Full-Stack Take-Home Assessment  
+**Author:** Jivan Paratpure  
+**Status:** Architecture and implementation outline  
+**Last updated:** 21 July 2026
+
+## 1. Executive Summary
+
+The Real Connections Feed is a personalized social feed that intentionally avoids ranking posts by global popularity. It ranks posts using four signals:
+
+1. **Authenticity** — a prototype heuristic that rewards natural text and, when an image is present, uses supplied image metadata rather than claiming reliable visual authenticity detection.
+2. **Relationship depth** — the authenticated user's meaningful interactions with each post author.
+3. **Semantic relevance** — vector similarity between a user's interest profile and post content.
+4. **Recency** — an exponential time-decay score that favors newer posts without completely hiding older relevant content.
+
+Users can also search posts with natural-language queries. Search uses the same embedding model as post creation, so results are based on meaning instead of exact keyword matches.
+
+The prototype uses React Native for the mobile screen, Laravel for authentication and the public API, a small Python service for embeddings, and PostgreSQL with pgvector for relational and vector data.
+
+## 2. Goals and Non-Goals
+
+### 2.1 Goals
+
+- Provide a personalized, paginated feed with 20 posts per page.
+- Avoid global engagement-based ranking.
+- Make genuine user-to-author interactions influence ranking.
+- Support semantic, natural-language search with 10 results.
+- Generate a vector embedding whenever a post is created.
+- Provide token-based authentication using Laravel Sanctum.
+- Keep the assessment reproducible locally and easy to replace with production services.
+- Handle loading, empty, pagination, and failure states in the mobile UI.
+
+### 2.2 Non-Goals for the One-Day Prototype
+
+- Production-grade computer vision for detecting filters or image manipulation.
+- Training a custom recommendation model.
+- Real-time feed fan-out, push notifications, or chat.
+- Large-scale moderation and abuse-detection pipelines.
+- Perfect natural-language date parsing for phrases such as "last week." A basic date-filter parser may be added if time permits.
+
+## 3. Assumptions
+
+- The assessment is demonstrated with a seeded, relatively small dataset.
+- A post always contains text; `image_url` is optional.
+- Interactions are one of `view`, `reply`, or `reaction`.
+- A reaction is unique per user and post; views and replies may occur more than once.
+- The feed may contain the user's own posts, but relationship depth for those posts is zero. This behavior will be stated in the API documentation and can be changed easily.
+- All dates are stored in UTC and formatted for the device locale in the client.
+- Semantic relevance in the personalized feed is computed against a user-interest vector derived from content the user meaningfully interacted with. A neutral score is used for a new user.
+
+## 4. Proposed System Architecture
+
+### 4.1 Container-Level Diagram
+
+```mermaid
+flowchart LR
+    U[Mobile user] -->|HTTPS + Sanctum bearer token| RN[React Native app]
+    RN -->|REST/JSON| API[Laravel API]
+
+    API --> AUTH[Sanctum authentication]
+    API --> FEED[Feed and relationship services]
+    API --> POST[Post and interaction services]
+    API --> SEARCH[Search service]
+
+    AUTH --> DB[(PostgreSQL + pgvector)]
+    FEED --> DB
+    POST --> DB
+    SEARCH --> DB
+
+    POST -->|POST /embed| PY[Python embedding service]
+    SEARCH -->|POST /embed| PY
+    FEED -->|only when profile needs rebuilding| PY
+
+    PY --> MODEL[Sentence Transformers model]
+```
+
+### 4.2 Request Flow: Create a Post
+
+```mermaid
+sequenceDiagram
+    participant App as React Native
+    participant API as Laravel API
+    participant Embed as Python Embedding Service
+    participant DB as PostgreSQL/pgvector
+
+    App->>API: POST /api/posts (text, optional image_url)
+    API->>API: Authenticate and validate
+    API->>Embed: POST /embed (text)
+    Embed-->>API: embedding vector + model version
+    API->>DB: Insert post and embedding in transaction
+    DB-->>API: Created post
+    API-->>App: 201 Created
+```
+
+If embedding generation fails, the API returns `503 Service Unavailable` and does not create a partially indexed post. A production system could instead create the post with an `embedding_status` and process it asynchronously.
+
+### 4.3 Request Flow: Personalized Feed
+
+```mermaid
+sequenceDiagram
+    participant App as React Native
+    participant API as Laravel API
+    participant DB as PostgreSQL/pgvector
+
+    App->>API: GET /api/feed?page=1
+    API->>DB: Load user profile vector and candidate posts
+    DB->>DB: Calculate relationship, similarity, authenticity, recency
+    DB-->>API: Ranked results + cursor/page metadata
+    API-->>App: 200 OK, 20 posts
+```
+
+For the assessment, ranking occurs close to the database so vector distance, interaction aggregation, filtering, and pagination do not require loading all posts into PHP memory.
+
+### 4.4 Request Flow: Natural-Language Search
+
+```mermaid
+sequenceDiagram
+    participant App as React Native
+    participant API as Laravel API
+    participant Embed as Python Embedding Service
+    participant DB as PostgreSQL/pgvector
+
+    App->>API: GET /api/search?q=funny travel stories
+    API->>Embed: POST /embed (query)
+    Embed-->>API: query vector
+    API->>DB: Top 10 by cosine similarity
+    DB-->>API: Matching posts and authors
+    API-->>App: 200 OK
+```
+
+## 5. Technology Decisions
+
+| Area | Choice | Reason |
+|---|---|---|
+| Mobile | React Native + TypeScript | Required stack, typed API models, fast single-screen delivery |
+| Main API | Laravel PHP | Required stack, strong validation, migrations, resources, tests, and Sanctum support |
+| ML service | Python + FastAPI | Small, testable embedding boundary with a lightweight HTTP interface |
+| Embeddings | `sentence-transformers/all-MiniLM-L6-v2` | Open model, local execution, no API credits, suitable for a prototype |
+| Database | PostgreSQL | Strong relational querying and first-class compatibility with pgvector |
+| Vector store | pgvector | Keeps SQL and vector operations transactional and avoids another hosted dependency |
+| Authentication | Laravel Sanctum bearer tokens | Explicit assessment requirement and appropriate for a mobile client |
+
+### 5.1 Why pgvector Instead of a Separate Vector Database?
+
+The feed combines relational signals (authors and interactions), time filters, and vector similarity. pgvector lets one query combine all of them without synchronizing records across PostgreSQL and a second database. It is the simplest reproducible choice for the take-home scale.
+
+At much larger scale, vector search could be moved behind a dedicated retrieval service using Qdrant, Weaviate, or Pinecone. PostgreSQL would remain the source of truth, and an outbox/event pipeline would keep the vector index synchronized.
+
+## 6. Database Design Outline
+
+### 6.1 Entity Relationships
+
+```mermaid
+erDiagram
+    USERS ||--o{ POSTS : creates
+    USERS ||--o{ INTERACTIONS : performs
+    POSTS ||--o{ INTERACTIONS : receives
+    USERS ||--o| USER_INTEREST_PROFILES : owns
+
+    USERS {
+        bigint id PK
+        string name
+        string username UK
+        string email UK
+        string password
+        timestamps timestamps
+    }
+
+    POSTS {
+        bigint id PK
+        bigint user_id FK
+        text body
+        string image_url nullable
+        decimal authenticity_score
+        vector embedding
+        string embedding_model
+        timestamps timestamps
+    }
+
+    INTERACTIONS {
+        bigint id PK
+        bigint user_id FK
+        bigint post_id FK
+        enum type
+        timestamps timestamps
+    }
+
+    USER_INTEREST_PROFILES {
+        bigint user_id PK_FK
+        vector embedding
+        timestamp computed_at
+        timestamps timestamps
+    }
+```
+
+### 6.2 Planned Tables and Indexes
+
+#### `users`
+
+- Primary key: `id`
+- Unique indexes: `email`, `username`
+- Laravel timestamps
+
+#### `posts`
+
+- `id` — primary key
+- `user_id` — foreign key to `users.id`
+- `body` — post text
+- `image_url` — nullable URL
+- `authenticity_score` — normalized decimal from 0 to 1
+- `embedding` — `vector(384)` for MiniLM
+- `embedding_model` — records how the vector was generated
+- Laravel timestamps
+- B-tree indexes: `(user_id, created_at)`, `created_at`
+- Vector index: HNSW using cosine distance when supported by the installed pgvector version
+
+#### `interactions`
+
+- `id` — primary key
+- `user_id` — actor
+- `post_id` — target post
+- `type` — `view`, `reply`, or `reaction`
+- Laravel timestamps
+- Indexes: `(user_id, created_at)`, `(post_id, type)`, `(user_id, post_id, type)`
+- Partial unique index for one reaction per `(user_id, post_id)` if implemented directly in PostgreSQL
+
+#### `user_interest_profiles`
+
+- `user_id` — primary and foreign key
+- `embedding` — weighted mean of embeddings from meaningfully interacted-with posts
+- `computed_at` — freshness marker
+- This table is an optimization. It avoids recomputing an interest vector during every feed request.
+
+#### `personal_access_tokens`
+
+- Created and managed by Laravel Sanctum.
+
+### 6.3 Referential and Deletion Rules
+
+- Deleting a user cascades to their posts, interactions, and interest profile in the prototype.
+- Deleting a post cascades to its interactions.
+- Production deletion should use soft deletes and background cleanup to preserve auditability.
+
+## 7. API Design Outline
+
+All protected endpoints accept:
+
+```http
+Authorization: Bearer <sanctum-token>
+Accept: application/json
+```
+
+| Method | Endpoint | Purpose | Authentication |
+|---|---|---|---|
+| `POST` | `/api/login` | Exchange credentials for a Sanctum token | Public |
+| `POST` | `/api/logout` | Revoke the current token | Required |
+| `POST` | `/api/posts` | Create and embed a post | Required |
+| `GET` | `/api/feed?page=1` | Get 20 personalized posts | Required |
+| `GET` | `/api/search?q=...` | Get 10 semantic matches | Required |
+| `POST` | `/api/interactions` | Record view, reply, or reaction | Required |
+
+Detailed request/response contracts, validation errors, and status codes will be added before endpoint implementation.
+
+## 8. Feed Ranking Design Outline
+
+### 8.1 Plain-English Logic
+
+1. Fetch recent candidate posts, initially limited to a practical window such as 90 days.
+2. Calculate how strongly the current user is connected to each author from direct views, replies, and reactions.
+3. Compare each post embedding with the user's interest-profile embedding.
+4. calculate a time-decay score from the age of the post.
+5. Use a bounded authenticity heuristic based primarily on post text. Never use public reaction counts as a popularity signal.
+6. Normalize every signal to a `0..1` range.
+7. Combine the signals with documented weights and sort by final score.
+8. Apply a deterministic tie-breaker using `created_at` and `id`, then paginate.
+
+### 8.2 Initial Weighting
+
+```text
+final_score =
+    (0.30 * authenticity_score) +
+    (0.30 * relationship_score) +
+    (0.25 * semantic_similarity) +
+    (0.15 * recency_score)
+```
+
+Weights are configuration, not hard-coded business truth. They should be tuned with product feedback and offline evaluation data.
+
+### 8.3 Interaction Weights
+
+```text
+view     = 1
+reaction = 3
+reply    = 5
+```
+
+Relationship signals decay over time and are normalized to prevent a very active relationship from dominating every other signal. Global counts do not affect ranking.
+
+### 8.4 Pseudocode Placeholder
+
+```text
+user_profile = get_or_build_interest_profile(current_user)
+candidates = posts_created_within(90_days)
+
+for post in candidates:
+    authenticity = clamp(post.authenticity_score, 0, 1)
+    relationship = normalized_decayed_interactions(current_user, post.author)
+    relevance = normalized_cosine_similarity(user_profile, post.embedding)
+    recency = exp(-post.age_in_hours / half_life_hours)
+
+    post.score =
+        0.30 * authenticity +
+        0.30 * relationship +
+        0.25 * relevance +
+        0.15 * recency
+
+return candidates
+    .order_by(score DESC, created_at DESC, id DESC)
+    .paginate(20)
+```
+
+The final TSD will specify formulas for normalization, decay, cold-start behavior, and authenticity scoring after the implementation is validated.
+
+## 9. Authenticity Signal: Honest Prototype Scope
+
+"Authenticity" is subjective and cannot reliably be inferred from a single post. For this prototype, the score will be a transparent heuristic rather than an opaque claim about whether a person is genuine.
+
+Possible inputs include:
+
+- Conversational first-person text.
+- Text specificity and sufficient length.
+- Reduced score for repeated promotional patterns, excessive links, or excessive hashtags.
+- A small neutral adjustment for an image rather than assuming that no image is automatically authentic.
+
+In production, this signal would require user research, fairness review, abuse analysis, opt-out controls, and careful monitoring. It should not punish writing style, language proficiency, accessibility tools, or users who enjoy polished photography.
+
+## 10. Embedding and Search Design Outline
+
+- The Python service loads the model once at process start.
+- `POST /embed` accepts a bounded text string and returns a 384-dimensional vector plus the model identifier.
+- Laravel validates and calls the private service with a short timeout.
+- Both stored posts and search queries use the same model and normalization settings.
+- Search orders by cosine distance and returns the best 10 accessible posts.
+- The service is not exposed publicly in production; only Laravel can reach it.
+- Model changes require versioning and background re-embedding.
+
+## 11. React Native Feed Screen Outline
+
+- A search bar with debounced requests.
+- A `FlatList` showing avatar placeholder, username, body, relative time, and reaction control.
+- Infinite scrolling using the Laravel pagination response.
+- Inline semantic search results; clearing search restores the cached feed.
+- Separate initial-loading, pagination-loading, empty, no-results, and error states.
+- Optimistic reaction feedback with rollback if the request fails.
+- A small API client layer and typed request/response models rather than networking directly inside visual components.
+
+## 12. Security and Reliability Outline
+
+- Sanctum tokens stored with an appropriate secure-storage library on the device.
+- Laravel Form Requests validate every payload and query parameter.
+- Rate limits for login, post creation, search, and interaction logging.
+- Parameterized SQL for vector and ranking queries.
+- Bounded post/query length and HTTP timeouts for the embedding service.
+- No secrets committed; `.env.example` documents required configuration.
+- Structured API errors with a request identifier where practical.
+- Health checks for Laravel, PostgreSQL/pgvector, and the embedding service.
+
+## 13. Testing Strategy Outline
+
+At minimum, feature tests will cover:
+
+1. Authenticated post creation stores the post and an embedding.
+2. The feed requires authentication, returns 20 items per page, and ranks a stronger relationship above an otherwise equivalent weaker one.
+3. Semantic search returns no more than 10 results in similarity order.
+4. Interaction validation rejects unsupported types.
+5. A user cannot create a post with invalid input.
+
+The ranking scorer should also have focused unit tests for normalization, recency decay, and deterministic ordering.
+
+## 14. Observability Outline
+
+- Log embedding latency and failures without logging private post text.
+- Log feed/query duration and number of candidates considered.
+- Record the ranking formula version with debug output in development.
+- In production, monitor search success, empty-result rate, feed latency, and interaction diversity—not raw engagement optimization.
+
+## 15. Trade-Offs
+
+| Decision | Benefit | Cost / Risk |
+|---|---|---|
+| Synchronous post embedding | Simple and immediately searchable | Post creation depends on Python service availability |
+| pgvector | One datastore and transactional consistency | Dedicated vector services may scale ANN retrieval independently |
+| Heuristic authenticity | Transparent and deliverable | Cannot prove that content is genuinely authentic |
+| Precomputed user profile | Fast feed reads | Profile may briefly lag behind new interactions |
+| Weighted formula | Explainable and testable | Requires tuning and may encode product bias |
+| Page-based pagination | Matches brief and Laravel defaults | Ranking changes can create duplicates between page requests |
+
+Cursor-based pagination and asynchronous embedding/profile updates would be preferable for a production feed, but page-based pagination is retained because the assessment explicitly asks for paginated results and the client demonstration is small.
+
+## 16. AI-Assisted Development
+
+The final document will record the tools actually used rather than a planned or exaggerated list.
+
+Current usage:
+
+- **OpenAI Codex:** Used to interpret the assessment, decompose the project, propose the system architecture, draft this TSD outline, and later assist with implementation and verification.
+
+Before submission, this section will include concrete examples, human review performed, corrections made, and which decisions remained the author's responsibility.
+
+## 17. Implementation Plan
+
+### Milestone 1 — Foundation
+
+- Scaffold Laravel, React Native, Python service, PostgreSQL, and pgvector.
+- Add environment examples and local setup documentation.
+- Create migrations, models, factories, and seed data.
+
+### Milestone 2 — Backend
+
+- Configure Sanctum login/logout.
+- Implement post creation and embedding generation.
+- Implement interaction logging and relationship aggregation.
+- Implement personalized feed query and semantic search.
+
+### Milestone 3 — Mobile
+
+- Implement typed API client and authentication configuration.
+- Build feed cards and all list states.
+- Add pagination, debounced search, and reactions.
+
+### Milestone 4 — Quality and Submission
+
+- Add critical backend tests and raw SQL challenge queries.
+- Run formatters, static checks, and tests.
+- Finalize this document based on actual implementation.
+- Complete README, record demonstration video, and verify clean setup.
+
+## 18. Open Decisions to Resolve During Implementation
+
+- Whether `pgvector` support is provided through a Laravel package or carefully parameterized raw SQL.
+- Exact authenticity heuristic and its test cases.
+- Whether interest profiles update synchronously after meaningful interactions or through a command/job.
+- Whether basic date phrases such as "last week" will be parsed into SQL filters.
+- Whether feed page stability needs a snapshot timestamp in addition to `page`.
+
+## 19. Submission Checklist
+
+- [ ] Architecture reflects the code that was actually built.
+- [ ] Database schema, indexes, and migrations agree.
+- [ ] Every endpoint has finalized request and response examples.
+- [ ] Ranking formulas and cold-start behavior are fully specified.
+- [ ] Three or more critical tests pass.
+- [ ] `/sql/queries.sql` contains D1–D4.
+- [ ] AI usage is accurate and specific.
+- [ ] Trade-offs and incomplete items are disclosed.
+- [ ] README contains reproducible setup steps and `.env.example` details.
+- [ ] Demonstration video explains architecture and shows all required features.
+
