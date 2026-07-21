@@ -260,7 +260,28 @@ Accept: application/json
 | `GET` | `/api/search?q=...` | Get 10 semantic matches | Required |
 | `POST` | `/api/interactions` | Record view, reply, or reaction | Required |
 
-Detailed request/response contracts, validation errors, and status codes will be added before endpoint implementation.
+### 7.1 Authentication Contract
+
+`POST /api/login` accepts an email, password, and optional device name. Valid credentials return the user and a Sanctum bearer token:
+
+```json
+{
+  "data": {
+    "user": {
+      "id": 1,
+      "name": "Jivan Paratpure",
+      "username": "jivan",
+      "email": "jivan@example.com"
+    },
+    "token": "<plain-text-token-returned-once>",
+    "token_type": "Bearer"
+  }
+}
+```
+
+Invalid credentials return `422` with the same generic message whether the email or password is wrong. Login is rate-limited to six attempts per minute. `POST /api/logout` revokes only the token used for the current request, allowing a user to remain signed in on other devices.
+
+Detailed request/response contracts for posts, feed, search, and interactions will be finalized with their endpoint implementations.
 
 ## 8. Feed Ranking Design Outline
 
@@ -404,7 +425,7 @@ The final document will record the tools actually used rather than a planned or 
 
 Current usage:
 
-- **OpenAI Codex:** Used to interpret the assessment, decompose the project, propose the system architecture, draft this TSD outline, and later assist with implementation and verification.
+- **OpenAI Codex:** Used to interpret the assessment, decompose the project, propose the system architecture, draft this TSD, scaffold the repository, and implement the initial data model and Sanctum authentication. Its work was reviewed against Laravel 13 and pgvector documentation. Local PHP execution was unavailable and is disclosed rather than represented as verified.
 
 Before submission, this section will include concrete examples, human review performed, corrections made, and which decisions remained the author's responsibility.
 
@@ -456,4 +477,3 @@ Before submission, this section will include concrete examples, human review per
 - [ ] Trade-offs and incomplete items are disclosed.
 - [ ] README contains reproducible setup steps and `.env.example` details.
 - [ ] Demonstration video explains architecture and shows all required features.
-

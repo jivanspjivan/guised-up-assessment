@@ -2,6 +2,9 @@
 
 namespace Database\Seeders;
 
+use App\Enums\InteractionType;
+use App\Models\Interaction;
+use App\Models\Post;
 use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
@@ -15,11 +18,39 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // User::factory(10)->create();
-
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
+        $jivan = User::factory()->create([
+            'name' => 'Jivan Paratpure',
+            'username' => 'jivan',
+            'email' => 'jivan@example.com',
+            'password' => 'password',
         ]);
+
+        $maya = User::factory()->create([
+            'name' => 'Maya Sharma',
+            'username' => 'maya',
+            'email' => 'maya@example.com',
+            'password' => 'password',
+        ]);
+
+        $mayaPosts = Post::factory(15)->for($maya, 'author')->create();
+        Post::factory(10)->for($jivan, 'author')->create();
+
+        $mayaPosts->take(8)->each(function (Post $post) use ($jivan): void {
+            Interaction::factory()->for($jivan)->for($post)->create([
+                'type' => InteractionType::View,
+            ]);
+        });
+
+        $mayaPosts->take(4)->each(function (Post $post) use ($jivan): void {
+            Interaction::factory()->for($jivan)->for($post)->create([
+                'type' => InteractionType::Reply,
+            ]);
+        });
+
+        $mayaPosts->take(3)->each(function (Post $post) use ($jivan): void {
+            Interaction::factory()->for($jivan)->for($post)->create([
+                'type' => InteractionType::Reaction,
+            ]);
+        });
     }
 }

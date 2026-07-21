@@ -14,7 +14,7 @@ sql/                 Raw SQL assessment answers (next milestone)
 
 ## Current Status
 
-The project foundation is scaffolded. Product endpoints, migrations, feed ranking, SQL answers, and the final mobile feed screen will be added on focused feature branches.
+The project foundation and backend data model are implemented. Sanctum login/logout, feed-domain migrations, Eloquent relationships, factories, demonstration seed data, and authentication tests are present. Feed ranking, post/search/interaction endpoints, SQL answers, and the final mobile feed screen remain upcoming milestones.
 
 See [Technical Solution Document](docs/TSD.md) and [Git Workflow](docs/GIT_WORKFLOW.md).
 
@@ -40,13 +40,21 @@ For running services without containers:
    cp .env.example .env
    ```
 
-2. Start the database, embedding service, and backend:
+2. Build the containers, generate an application key, and copy the displayed key into the root `.env` as `APP_KEY`:
 
    ```bash
-   docker compose up --build
+   docker compose build
+   docker compose run --rm backend php artisan key:generate --show
    ```
 
-3. Configure and start the mobile app in another terminal:
+3. Start the services and initialize the database:
+
+   ```bash
+   docker compose up -d
+   docker compose exec backend php artisan migrate:fresh --seed
+   ```
+
+4. Configure and start the mobile app in another terminal:
 
    ```bash
    cp mobile/.env.example mobile/.env
@@ -55,13 +63,42 @@ For running services without containers:
    npm start
    ```
 
-The Laravel image and application setup will be completed with migrations and Sanctum in the backend foundation milestone. Do not treat this initial Compose configuration as production deployment configuration.
+The Laravel image installs application dependencies during its build. On first setup, generate an application key and run migrations/seeders before using the API. Do not treat this initial Compose configuration as production deployment configuration.
+
+## Seeded Accounts
+
+After running `php artisan migrate:fresh --seed`:
+
+| Email | Password | Username |
+|---|---|---|
+| `jivan@example.com` | `password` | `jivan` |
+| `maya@example.com` | `password` | `maya` |
+
+The seeder creates 25 posts and meaningful sample interactions from Jivan to Maya's posts.
+
+## Authentication API
+
+Create a mobile bearer token:
+
+```http
+POST /api/login
+Content-Type: application/json
+
+{
+  "email": "jivan@example.com",
+  "password": "password",
+  "device_name": "expo-development"
+}
+```
+
+Use the returned token as `Authorization: Bearer <token>` with `GET /api/user` and `POST /api/logout`.
 
 ## Verification Notes
 
 - `npm run typecheck --prefix mobile` passes with the generated Expo SDK 57 application.
 - The Python service source passes Python bytecode compilation.
-- The current environment does not have PHP, Composer, or Docker, so Laravel tests and `docker compose config` must be run after those prerequisites are installed.
+- Composer validation, Laravel Pint, 8 backend tests (23 assertions), and a complete SQLite migration/seed run pass.
+- PostgreSQL/pgvector and `docker compose config` still require Docker or a PostgreSQL service for integration verification.
 - `npm audit` reports a moderate transitive `uuid` advisory through Expo CLI tooling. Its proposed forced remediation downgrades Expo to SDK 46, so it is not applied; reassess when Expo publishes a compatible dependency update.
 
 ## Development Workflow
