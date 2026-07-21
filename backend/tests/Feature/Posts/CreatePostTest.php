@@ -76,7 +76,7 @@ class CreatePostTest extends TestCase
         ])->assertServiceUnavailable()
             ->assertJsonPath(
                 'message',
-                'Post processing is temporarily unavailable. Please try again.',
+                'Text processing is temporarily unavailable. Please try again.',
             );
 
         $this->assertDatabaseCount('posts', 0);
