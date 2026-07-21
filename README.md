@@ -130,8 +130,12 @@ After running `php artisan migrate:fresh --seed`:
 |---|---|---|
 | `jivan@example.com` | `password` | `jivan` |
 | `maya@example.com` | `password` | `maya` |
+| `arjun@example.com` | `password` | `arjun` |
+| `naina@example.com` | `password` | `naina` |
+| `kabir@example.com` | `password` | `kabir` |
+| `sara@example.com` | `password` | `sara` |
 
-The seeder creates 25 posts and meaningful sample interactions from Jivan to Maya's posts. Posts created through `POST /api/posts` receive embeddings automatically. Existing seed records can be backfilled through the embedding service when exercising semantic search against a hosted database.
+The seeder creates 36 recent, realistic synthetic posts across travel, family, work, creativity, food, fitness, and friendship, plus meaningful interactions between Jivan and several authors. On PostgreSQL it generates real embeddings through the Python service during seeding; SQLite tests skip that external dependency. Posts created through `POST /api/posts` also receive embeddings automatically.
 
 ## Authentication API
 
@@ -162,8 +166,8 @@ Authenticated clients can now call:
 ## Verification Notes
 
 - Laravel connects successfully to PostgreSQL/Neon with `pgvector` enabled.
-- Neon verification includes 2 users, 25 posts, 25 stored embeddings, and 15 interactions.
-- End-to-end API verification returns 20 feed items on page one, a second feed page, and 10 semantic results for `funny`.
+- Neon verification includes 6 users, 36 posts, 36 stored embeddings, and 27 interactions.
+- End-to-end API verification returns 20 feed items on page one, 16 on page two, and 10 semantic results for `funny travel stories`.
 - Mobile TypeScript passes, Expo Doctor passes all checks, and Expo produces an Android bundle successfully.
 - The Python embedding health endpoint and Laravel API health endpoint respond successfully.
 - `npm audit` reports a moderate transitive `uuid` advisory through Expo CLI tooling. Its proposed forced remediation downgrades Expo to SDK 46, so it is not applied; reassess when Expo publishes a compatible dependency update.
