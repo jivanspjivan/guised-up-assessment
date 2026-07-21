@@ -504,7 +504,7 @@ Before submission, this section will include concrete examples, human review per
 - [ ] Every endpoint has finalized request and response examples.
 - [x] Ranking formulas and cold-start behavior are fully specified.
 - [ ] Three or more critical tests pass.
-- [ ] `/sql/queries.sql` contains D1–D4.
+- [x] `/sql/queries.sql` contains D1–D4.
 - [ ] AI usage is accurate and specific.
 - [ ] Trade-offs and incomplete items are disclosed.
 - [ ] README contains reproducible setup steps and `.env.example` details.
