@@ -16,7 +16,7 @@ sql/                 Raw SQL assessment answers (next milestone)
 
 The project foundation and backend data model are implemented. Sanctum login/logout, feed-domain migrations, Eloquent relationships, factories, demonstration seed data, and authentication tests are present. Feed ranking, post/search/interaction endpoints, SQL answers, and the final mobile feed screen remain upcoming milestones.
 
-See [Technical Solution Document](docs/TSD.md) and [Git Workflow](docs/GIT_WORKFLOW.md).
+See [Technical Solution Document](docs/TSD.md), [Function and File Flow](docs/FUNCTION_FLOW.md), and [Git Workflow](docs/GIT_WORKFLOW.md).
 
 ## Prerequisites
 
@@ -92,6 +92,13 @@ Content-Type: application/json
 ```
 
 Use the returned token as `Authorization: Bearer <token>` with `GET /api/user` and `POST /api/logout`.
+
+## Implemented Product APIs
+
+Authenticated clients can now call:
+
+- `POST /api/posts` with `text` and optional `image_url`. Laravel scores the post, requests a 384-dimensional Python embedding, and returns the created post.
+- `POST /api/interactions` with `post_id` and `type`. Supported types are `view`, `reply`, and `reaction`; reactions are idempotent.
 
 ## Verification Notes
 

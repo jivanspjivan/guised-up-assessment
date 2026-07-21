@@ -35,4 +35,10 @@ return [
         ],
     ],
 
+    'embedding' => [
+        'url' => env('EMBEDDING_SERVICE_URL', 'http://127.0.0.1:8001'),
+        'timeout' => (int) env('EMBEDDING_SERVICE_TIMEOUT', 5),
+        'dimensions' => (int) env('EMBEDDING_DIMENSIONS', 384),
+    ],
+
 ];
