@@ -5,12 +5,12 @@ import {
   FlatList,
   Pressable,
   RefreshControl,
-  SafeAreaView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PostCard } from '../components/PostCard';
 import { FeedSkeleton } from '../components/FeedSkeleton';
