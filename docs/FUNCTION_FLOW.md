@@ -192,7 +192,35 @@ React Native FlatList
 
 Relationship depth is calculated per author, not per globally popular post. For example, if Jivan recently replies to Maya several times, Maya's posts receive a stronger relationship signal only in Jivan's feed.
 
-## 5. Relevant Configuration
+## 5. Semantic Search Flow
+
+```text
+React Native search bar
+  ↓ calls searchPosts(query) (future mobile API client)
+  ↓ GET /api/search?q=funny travel stories + Bearer token
+backend/routes/api.php
+  ↓ auth:sanctum + throttle:30,1
+  ↓ SearchController::index()
+backend/app/Http/Requests/Search/SearchRequest.php
+  ↓ trims query and validates 2–500 characters
+backend/app/Services/Embeddings/EmbeddingClient.php
+  ↓ POST /embed with query text
+embedding-service/app/main.py
+  ↓ embed() creates the 384-number query vector
+backend/app/Services/Search/SemanticPostSearch.php
+  ↓ PostgreSQL: embedding <=> query_vector
+  ↓ excludes posts without embeddings
+  ↓ orders by cosine distance, then creation time and ID
+  ↓ limits results to 10
+backend/app/Http/Resources/SearchResultResource.php
+  ↓ returns post, public author, and normalized similarity
+React Native FeedScreen
+  ↓ replaces the inline list with search results
+```
+
+The SQLite test environment cannot run pgvector, so `SemanticPostSearch` has a bounded in-memory fallback using `CosineSimilarity::normalized()`. Feed ranking reuses the same cosine service, preventing the feed and search features from calculating semantic closeness differently.
+
+## 6. Relevant Configuration
 
 - `backend/config/services.php` supplies the embedding URL, timeout, and required dimensions.
 - `backend/.env.example` documents the configurable values.
@@ -202,3 +230,5 @@ Relationship depth is calculated per author, not per globally popular post. For 
 - `backend/tests/Feature/Interactions/CreateInteractionTest.php` verifies interaction validation, repeatable events, and idempotent reactions.
 - `backend/config/feed.php` contains all feed weights, decay periods, limits, and interaction values.
 - `backend/tests/Feature/Feed/PersonalizedFeedTest.php` verifies relationship, semantic, recency, age filtering, authentication, and pagination behavior.
+- `backend/config/search.php` defines the 10-result limit and bounded SQLite fallback.
+- `backend/tests/Feature/Search/SemanticSearchTest.php` verifies semantic ordering, the result limit, validation, authentication, author privacy, and embedding failures.

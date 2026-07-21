@@ -14,7 +14,7 @@ sql/                 Raw SQL assessment answers (next milestone)
 
 ## Current Status
 
-The project foundation and backend data model are implemented. Sanctum login/logout, feed-domain migrations, Eloquent relationships, factories, demonstration seed data, and authentication tests are present. Feed ranking, post/search/interaction endpoints, SQL answers, and the final mobile feed screen remain upcoming milestones.
+The backend API is implemented through semantic search: Sanctum authentication, feed-domain migrations, post creation with Python embeddings, interaction logging, personalized feed ranking, and natural-language search are present. SQL challenge answers and the final React Native feed screen remain upcoming milestones.
 
 See [Technical Solution Document](docs/TSD.md), [Function and File Flow](docs/FUNCTION_FLOW.md), and [Git Workflow](docs/GIT_WORKFLOW.md).
 
@@ -100,12 +100,13 @@ Authenticated clients can now call:
 - `POST /api/posts` with `text` and optional `image_url`. Laravel scores the post, requests a 384-dimensional Python embedding, and returns the created post.
 - `POST /api/interactions` with `post_id` and `type`. Supported types are `view`, `reply`, and `reaction`; reactions are idempotent.
 - `GET /api/feed?page=1` returns 20 posts per page ranked by authenticity, relationship depth, semantic relevance, and recency.
+- `GET /api/search?q=funny%20travel%20stories` embeds the natural-language query and returns the 10 closest posts by cosine similarity.
 
 ## Verification Notes
 
 - `npm run typecheck --prefix mobile` passes with the generated Expo SDK 57 application.
 - The Python service source passes Python bytecode compilation.
-- Composer validation, Laravel Pint, 8 backend tests (23 assertions), and a complete SQLite migration/seed run pass.
+- Composer validation, Laravel Pint, 33 backend tests (121 assertions), and a complete SQLite migration/seed run pass.
 - PostgreSQL/pgvector and `docker compose config` still require Docker or a PostgreSQL service for integration verification.
 - `npm audit` reports a moderate transitive `uuid` advisory through Expo CLI tooling. Its proposed forced remediation downgrades Expo to SDK 46, so it is not applied; reassess when Expo publishes a compatible dependency update.
 

@@ -11,7 +11,7 @@ class EmbeddingServiceException extends RuntimeException
     public function render(Request $request): JsonResponse
     {
         return response()->json([
-            'message' => 'Post processing is temporarily unavailable. Please try again.',
+            'message' => 'Text processing is temporarily unavailable. Please try again.',
         ], 503);
     }
 }

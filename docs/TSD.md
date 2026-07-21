@@ -293,7 +293,9 @@ Invalid credentials return `422` with the same generic message whether the email
 
 `GET /api/feed?page=1` returns a standard Laravel paginated resource with 20 posts per page. Each post includes public author details and a ranking breakdown for assessment transparency. Invalid page values return `422`, and unauthenticated requests return `401`.
 
-The search contract will be finalized with its endpoint implementation.
+### 7.5 Semantic Search Contract
+
+`GET /api/search?q=funny%20travel%20stories` accepts a trimmed query of 2–500 characters. Laravel sends the query to the same Python model used for posts, then returns at most 10 embedded posts ordered by normalized cosine similarity. Posts without embeddings are excluded. The endpoint is authenticated, limited to 30 requests per minute, returns `422` for invalid queries, and returns `503` when semantic processing is unavailable.
 
 ## 8. Feed Ranking Design Outline
 
@@ -387,6 +389,7 @@ In production, this signal would require user research, fairness review, abuse a
 - Laravel validates and calls the private service with a short timeout.
 - Both stored posts and search queries use the same model and normalization settings.
 - Search orders by cosine distance and returns the best 10 accessible posts.
+- PostgreSQL uses the pgvector `<=>` cosine-distance operator so its HNSW index can support nearest-neighbor retrieval. SQLite tests use the equivalent PHP cosine formula.
 - The service is not exposed publicly in production; only Laravel can reach it.
 - Model changes require versioning and background re-embedding.
 

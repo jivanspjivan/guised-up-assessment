@@ -3,10 +3,15 @@
 namespace App\Services\Feed;
 
 use App\Models\Post;
+use App\Services\Embeddings\CosineSimilarity;
 use Pgvector\Laravel\Vector;
 
 class FeedRanker
 {
+    public function __construct(
+        private readonly CosineSimilarity $cosineSimilarity,
+    ) {}
+
     /**
      * @param  list<float>|null  $interestVector
      */
@@ -45,31 +50,10 @@ class FeedRanker
             return 0.5;
         }
 
-        $postValues = $postVector->toArray();
-
-        if (count($postValues) !== count($interestVector)) {
-            return 0.5;
-        }
-
-        $dot = 0.0;
-        $postMagnitude = 0.0;
-        $interestMagnitude = 0.0;
-
-        foreach ($postValues as $index => $value) {
-            $postValue = (float) $value;
-            $interestValue = $interestVector[$index];
-            $dot += $postValue * $interestValue;
-            $postMagnitude += $postValue ** 2;
-            $interestMagnitude += $interestValue ** 2;
-        }
-
-        if ($postMagnitude === 0.0 || $interestMagnitude === 0.0) {
-            return 0.5;
-        }
-
-        $cosine = $dot / (sqrt($postMagnitude) * sqrt($interestMagnitude));
-
-        return $this->clamp(($cosine + 1) / 2);
+        return $this->cosineSimilarity->normalized(
+            $postVector->toArray(),
+            $interestVector,
+        ) ?? 0.5;
     }
 
     private function recency(Post $post): float
