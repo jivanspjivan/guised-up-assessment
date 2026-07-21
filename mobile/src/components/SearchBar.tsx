@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { colors } from '../theme/colors';
+import { radii, sizing, spacing } from '../theme/tokens';
 
 type Props = {
   value: string;
@@ -25,7 +26,7 @@ export function SearchBar({ value, onChangeText, loading }: Props) {
         onChangeText={onChangeText}
         onFocus={() => setFocused(true)}
         placeholder="Try “funny travel stories”"
-        placeholderTextColor="#59645F"
+        placeholderTextColor={colors.placeholder}
         returnKeyType="search"
         selectionColor={colors.primary}
         style={styles.input}
@@ -36,7 +37,7 @@ export function SearchBar({ value, onChangeText, loading }: Props) {
         <Pressable
           accessibilityLabel="Clear search"
           accessibilityRole="button"
-          hitSlop={10}
+          hitSlop={8}
           onPress={() => onChangeText('')}
           style={({ pressed }) => [styles.clearButton, pressed && styles.pressed]}
         >
@@ -52,29 +53,29 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: colors.surface,
     borderColor: colors.border,
-    borderRadius: 18,
+    borderRadius: radii.md,
     borderWidth: 1,
     flexDirection: 'row',
-    minHeight: 50,
-    paddingHorizontal: 12,
+    height: sizing.searchHeight,
+    paddingHorizontal: spacing.sm,
     shadowColor: colors.ink,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.04,
-    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.025,
+    shadowRadius: 8,
     elevation: 1,
   },
   containerFocused: {
     borderColor: colors.primary,
     borderWidth: 1.5,
-    shadowOpacity: 0.08,
+    shadowOpacity: 0.05,
   },
   iconWrap: {
     alignItems: 'center',
     backgroundColor: colors.primarySoft,
-    borderRadius: 13,
+    borderRadius: radii.md,
     height: 30,
     justifyContent: 'center',
-    marginRight: 8,
+    marginRight: spacing.xs,
     width: 30,
   },
   icon: {
@@ -86,15 +87,15 @@ const styles = StyleSheet.create({
     color: colors.ink,
     flex: 1,
     fontSize: 14,
-    paddingVertical: 10,
+    paddingVertical: 0,
   },
   clearButton: {
     alignItems: 'center',
     backgroundColor: colors.surfaceMuted,
-    borderRadius: 14,
-    height: 28,
+    borderRadius: 18,
+    height: 44,
     justifyContent: 'center',
-    width: 28,
+    width: 44,
   },
   clearText: {
     color: colors.inkMuted,
@@ -102,6 +103,7 @@ const styles = StyleSheet.create({
     lineHeight: 23,
   },
   pressed: {
-    opacity: 0.65,
+    opacity: 0.55,
+    transform: [{ scale: 0.96 }],
   },
 });
