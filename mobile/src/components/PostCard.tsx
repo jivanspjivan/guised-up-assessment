@@ -112,6 +112,9 @@ export const PostCard = memo(function PostCard({ post, reacted, reactionPending,
           style={({ pressed }) => [styles.readMoreButton, pressed && styles.pressed]}
         >
           <Text style={styles.readMoreText}>{expanded ? 'Show less' : 'Read more'}</Text>
+          <Text accessibilityElementsHidden style={styles.readMoreChevron}>
+            {expanded ? '⌃' : '⌄'}
+          </Text>
         </Pressable>
       ) : null}
 
@@ -156,7 +159,8 @@ const styles = StyleSheet.create({
     borderRadius: radii.lg,
     borderWidth: 1,
     marginBottom: spacing.md,
-    padding: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
     shadowColor: colors.ink,
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.035,
@@ -251,10 +255,12 @@ const styles = StyleSheet.create({
     color: colors.ink,
     fontSize: typography.body,
     lineHeight: 24,
-    marginTop: spacing.md,
+    marginTop: spacing.xs,
   },
   readMoreButton: {
+    alignItems: 'center',
     alignSelf: 'flex-start',
+    flexDirection: 'row',
     justifyContent: 'center',
     marginBottom: -8,
     marginTop: -4,
@@ -262,8 +268,16 @@ const styles = StyleSheet.create({
   },
   readMoreText: {
     color: colors.primary,
-    fontSize: 11,
-    fontWeight: '500',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  readMoreChevron: {
+    color: colors.primary,
+    fontSize: 15,
+    fontWeight: '700',
+    lineHeight: 16,
+    marginLeft: spacing.xxs,
+    marginTop: -2,
   },
   footer: {
     alignItems: 'center',
