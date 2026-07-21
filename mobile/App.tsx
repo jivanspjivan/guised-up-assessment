@@ -1,5 +1,11 @@
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
 import { FeedScreen } from './src/screens/FeedScreen';
 
 export default function App() {
-  return <FeedScreen />;
+  return (
+    <SafeAreaProvider>
+      <FeedScreen />
+    </SafeAreaProvider>
+  );
 }
