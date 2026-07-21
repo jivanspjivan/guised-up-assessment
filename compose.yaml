@@ -32,6 +32,7 @@ services:
     build:
       context: ./backend
     environment:
+      APP_KEY: ${APP_KEY}
       APP_ENV: local
       APP_DEBUG: "true"
       APP_URL: http://localhost:${BACKEND_PORT:-8000}
