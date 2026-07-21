@@ -45,7 +45,7 @@ The prototype uses React Native for the mobile screen, Laravel for authenticatio
 - A post always contains text; `image_url` is optional.
 - Interactions are one of `view`, `reply`, or `reaction`.
 - A reaction is unique per user and post; views and replies may occur more than once.
-- The feed may contain the user's own posts, but relationship depth for those posts is zero. This behavior will be stated in the API documentation and can be changed easily.
+- The feed may contain the user's own posts. Their relationship signal is normally zero unless the user has interacted with those posts.
 - All dates are stored in UTC and formatted for the device locale in the client.
 - Semantic relevance in the personalized feed is computed against a user-interest vector derived from content the user meaningfully interacted with. A neutral score is used for a new user.
 
@@ -104,13 +104,13 @@ sequenceDiagram
     participant DB as PostgreSQL/pgvector
 
     App->>API: GET /api/feed?page=1
-    API->>DB: Load user profile vector and candidate posts
-    DB->>DB: Calculate relationship, similarity, authenticity, recency
-    DB-->>API: Ranked results + cursor/page metadata
+    API->>DB: Load recent candidates, interactions, and interest profile
+    DB-->>API: At most 500 candidates and ranking inputs
+    API->>API: Normalize signals and calculate weighted scores
     API-->>App: 200 OK, 20 posts
 ```
 
-For the assessment, ranking occurs close to the database so vector distance, interaction aggregation, filtering, and pagination do not require loading all posts into PHP memory.
+For the bounded assessment dataset, PostgreSQL filters candidates to the newest 500 posts from the last 90 days and Laravel performs the explainable ranking calculation. This keeps each formula directly unit-testable. A production implementation would move candidate retrieval and vector similarity into PostgreSQL/pgvector, then rank only a smaller retrieved set in the application service.
 
 ### 4.4 Request Flow: Natural-Language Search
 
@@ -289,7 +289,11 @@ Invalid credentials return `422` with the same generic message whether the email
 
 `POST /api/interactions` accepts an existing `post_id` and `type` of `view`, `reply`, or `reaction`. Views and replies create repeatable event rows and return `201`. A reaction is idempotent: its first request returns `201`, while a duplicate returns the original interaction with `200`.
 
-Detailed request/response contracts for feed and search will be finalized with their endpoint implementations.
+### 7.4 Personalized Feed Contract
+
+`GET /api/feed?page=1` returns a standard Laravel paginated resource with 20 posts per page. Each post includes public author details and a ranking breakdown for assessment transparency. Invalid page values return `422`, and unauthenticated requests return `401`.
+
+The search contract will be finalized with its endpoint implementation.
 
 ## 8. Feed Ranking Design Outline
 
@@ -326,7 +330,20 @@ reply    = 5
 
 Relationship signals decay over time and are normalized to prevent a very active relationship from dominating every other signal. Global counts do not affect ranking.
 
-### 8.4 Pseudocode Placeholder
+### 8.4 Exact Signal Formulas
+
+```text
+interaction_decay = 2 ^ (-interaction_age_days / 30)
+raw_relationship = Σ(interaction_weight * interaction_decay)
+relationship = raw_relationship / (raw_relationship + 10)
+
+semantic = (cosine_similarity(user_interest, post_embedding) + 1) / 2
+recency = 2 ^ (-post_age_days / 7)
+```
+
+If the user has no interest vector or the post has no embedding, semantic relevance is neutral at `0.5`. The interest vector is the stored profile when available; otherwise it is a weighted mean of embeddings from recently interacted-with posts. All signals are clamped to `0..1`.
+
+### 8.5 Implemented Pseudocode
 
 ```text
 user_profile = get_or_build_interest_profile(current_user)
@@ -336,7 +353,7 @@ for post in candidates:
     authenticity = clamp(post.authenticity_score, 0, 1)
     relationship = normalized_decayed_interactions(current_user, post.author)
     relevance = normalized_cosine_similarity(user_profile, post.embedding)
-    recency = exp(-post.age_in_hours / half_life_hours)
+    recency = 2 ^ (-post.age_days / 7)
 
     post.score =
         0.30 * authenticity +
@@ -344,12 +361,11 @@ for post in candidates:
         0.25 * relevance +
         0.15 * recency
 
-return candidates
-    .order_by(score DESC, created_at DESC, id DESC)
-    .paginate(20)
+ranked = candidates.order_by(score DESC, created_at DESC, id DESC)
+return paginate_in_memory(ranked, 20)
 ```
 
-The final TSD will specify formulas for normalization, decay, cold-start behavior, and authenticity scoring after the implementation is validated.
+Candidate posts are restricted to the most recent 500 posts within 90 days. The cap bounds memory and request time for this prototype. Production retrieval would use pgvector and relational preselection before application-level reranking.
 
 ## 9. Authenticity Signal: Honest Prototype Scope
 
@@ -421,7 +437,8 @@ The ranking scorer should also have focused unit tests for normalization, recenc
 | Synchronous post embedding | Simple and immediately searchable | Post creation depends on Python service availability |
 | pgvector | One datastore and transactional consistency | Dedicated vector services may scale ANN retrieval independently |
 | Heuristic authenticity | Transparent and deliverable | Cannot prove that content is genuinely authentic |
-| Precomputed user profile | Fast feed reads | Profile may briefly lag behind new interactions |
+| Stored or derived user profile | Fast reads when stored; meaningful cold-start fallback | Derived profiles add work to a feed request |
+| PHP reranking of 500 candidates | Explainable and straightforward to test | Must become database/vector retrieval plus reranking at scale |
 | Weighted formula | Explainable and testable | Requires tuning and may encode product bias |
 | Page-based pagination | Matches brief and Laravel defaults | Ranking changes can create duplicates between page requests |
 
@@ -478,7 +495,7 @@ Before submission, this section will include concrete examples, human review per
 - [ ] Architecture reflects the code that was actually built.
 - [ ] Database schema, indexes, and migrations agree.
 - [ ] Every endpoint has finalized request and response examples.
-- [ ] Ranking formulas and cold-start behavior are fully specified.
+- [x] Ranking formulas and cold-start behavior are fully specified.
 - [ ] Three or more critical tests pass.
 - [ ] `/sql/queries.sql` contains D1–D4.
 - [ ] AI usage is accurate and specific.
