@@ -1,7 +1,9 @@
 import { useCallback } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
+  Pressable,
   RefreshControl,
   SafeAreaView,
   StyleSheet,
@@ -11,6 +13,7 @@ import {
 import { StatusBar } from 'expo-status-bar';
 
 import { PostCard } from '../components/PostCard';
+import { FeedSkeleton } from '../components/FeedSkeleton';
 import { SearchBar } from '../components/SearchBar';
 import { StateMessage } from '../components/StateMessage';
 import { useFeed } from '../hooks/useFeed';
@@ -34,6 +37,10 @@ export function FeedScreen() {
 
   const emptyState = () => {
     if (feed.initialLoading || feed.searchLoading) {
+      if (feed.initialLoading && !feed.isSearchMode) {
+        return <FeedSkeleton />;
+      }
+
       return (
         <View style={styles.loadingState}>
           <ActivityIndicator color={colors.primary} size="large" />
@@ -102,17 +109,38 @@ export function FeedScreen() {
         }
         ListHeaderComponent={
           <View style={styles.header}>
-            <View style={styles.brandRow}>
-              <View>
-                <Text style={styles.eyebrow}>GUISED UP</Text>
-                <Text style={styles.title}>Real Connections</Text>
+            <View style={styles.heroCard}>
+              <Text style={styles.heroMark}>“</Text>
+              <View style={styles.brandRow}>
+                <View style={styles.brandCopy}>
+                  <Text style={styles.eyebrow}>GUISED UP</Text>
+                  <Text style={styles.title}>Real Connections</Text>
+                </View>
+                <View style={styles.headerActions}>
+                  <View style={styles.profileBadge}>
+                    <Text style={styles.profileInitial}>J</Text>
+                    <View style={styles.onlineDot} />
+                  </View>
+                  <Pressable
+                    accessibilityLabel="Open settings"
+                    accessibilityRole="button"
+                    onPress={() =>
+                      Alert.alert(
+                        'Settings',
+                        'Account settings are outside this one-screen assessment.',
+                      )
+                    }
+                    style={({ pressed }) => [
+                      styles.settingsButton,
+                      pressed && styles.settingsPressed,
+                    ]}
+                  >
+                    <Text style={styles.settingsIcon}>⚙</Text>
+                  </Pressable>
+                </View>
               </View>
-              <View style={styles.profileBadge}>
-                <Text style={styles.profileInitial}>J</Text>
-                <View style={styles.onlineDot} />
-              </View>
+              <Text style={styles.subtitle}>Stories chosen for meaning, not popularity.</Text>
             </View>
-            <Text style={styles.subtitle}>Stories chosen for meaning, not popularity.</Text>
             <View style={styles.searchWrap}>
               <SearchBar
                 loading={feed.searchLoading}
@@ -172,44 +200,93 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
+    alignSelf: 'center',
+    maxWidth: 720,
     paddingBottom: 36,
     paddingHorizontal: 18,
+    width: '100%',
   },
   emptyContent: {
     flexGrow: 1,
   },
   header: {
     paddingBottom: 8,
-    paddingTop: 18,
+    paddingTop: 12,
+  },
+  heroCard: {
+    backgroundColor: colors.primaryDark,
+    borderRadius: 28,
+    overflow: 'hidden',
+    paddingBottom: 34,
+    paddingHorizontal: 22,
+    paddingTop: 22,
+    position: 'relative',
+  },
+  heroMark: {
+    color: colors.white,
+    fontSize: 116,
+    fontWeight: '700',
+    opacity: 0.055,
+    position: 'absolute',
+    right: 14,
+    top: -31,
   },
   brandRow: {
     alignItems: 'center',
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
+  brandCopy: {
+    flex: 1,
+    paddingRight: 12,
+  },
   eyebrow: {
-    color: colors.primary,
+    color: '#A9D4C5',
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 2.3,
     marginBottom: 5,
   },
   title: {
-    color: colors.ink,
-    fontSize: 30,
+    color: colors.white,
+    fontSize: 31,
     fontWeight: '800',
     letterSpacing: -1.1,
   },
   profileBadge: {
     alignItems: 'center',
     backgroundColor: colors.accent,
-    borderColor: colors.surface,
-    borderRadius: 22,
+    borderColor: '#A9D4C5',
+    borderRadius: 20,
     borderWidth: 3,
-    height: 44,
+    height: 40,
     justifyContent: 'center',
     position: 'relative',
-    width: 44,
+    width: 40,
+  },
+  headerActions: {
+    alignItems: 'flex-start',
+    flexDirection: 'row',
+    gap: 10,
+  },
+  settingsButton: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,255,255,0.11)',
+    borderColor: 'rgba(255,255,255,0.18)',
+    borderRadius: 17,
+    borderWidth: 1,
+    height: 34,
+    justifyContent: 'center',
+    marginTop: 7,
+    width: 34,
+  },
+  settingsIcon: {
+    color: '#D7E8E2',
+    fontSize: 16,
+  },
+  settingsPressed: {
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    transform: [{ scale: 0.96 }],
   },
   profileInitial: {
     color: colors.white,
@@ -217,8 +294,8 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   onlineDot: {
-    backgroundColor: colors.primary,
-    borderColor: colors.canvas,
+    backgroundColor: '#7CD8A7',
+    borderColor: colors.primaryDark,
     borderRadius: 5,
     borderWidth: 2,
     bottom: -1,
@@ -228,13 +305,14 @@ const styles = StyleSheet.create({
     width: 10,
   },
   subtitle: {
-    color: colors.inkMuted,
+    color: '#D7E8E2',
     fontSize: 14,
     lineHeight: 20,
-    marginTop: 7,
+    marginTop: 10,
   },
   searchWrap: {
-    marginTop: 22,
+    marginHorizontal: 13,
+    marginTop: -18,
   },
   modeRow: {
     alignItems: 'center',
@@ -242,19 +320,24 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 9,
     marginTop: 19,
-    minHeight: 22,
+    minHeight: 26,
+    paddingHorizontal: 2,
   },
   modeLabel: {
     color: colors.primary,
     fontSize: 10,
     fontWeight: '800',
     letterSpacing: 1.35,
+    marginRight: 12,
   },
   noMetricsBadge: {
     backgroundColor: colors.surfaceMuted,
-    borderRadius: 10,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
+    borderColor: colors.border,
+    borderRadius: 11,
+    borderWidth: StyleSheet.hairlineWidth,
+    flexShrink: 1,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
   },
   noMetricsText: {
     color: colors.inkMuted,
