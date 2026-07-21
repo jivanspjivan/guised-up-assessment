@@ -174,7 +174,7 @@ export function FeedScreen() {
                   </Animated.View>
                 </View>
               </View>
-              <Text style={styles.subtitle}>Stories chosen for meaning, not popularity.</Text>
+              <Text style={styles.subtitle}>Show up as you are.</Text>
             </View>
             <View style={styles.searchWrap}>
               <SearchBar
