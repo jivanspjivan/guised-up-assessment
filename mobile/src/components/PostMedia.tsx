@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { ActivityIndicator, Image, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 
 import { colors } from '../theme/colors';
+import { radii, spacing } from '../theme/tokens';
+import { Shimmer } from './Shimmer';
 
 type Props = {
   uri: string;
@@ -39,9 +41,7 @@ export function PostMedia({ uri }: Props) {
         style={styles.image}
       />
       {loading ? (
-        <View style={styles.loader}>
-          <ActivityIndicator color={colors.primary} />
-        </View>
+        <Shimmer style={styles.loader} />
       ) : null}
     </View>
   );
@@ -51,8 +51,8 @@ const styles = StyleSheet.create({
   frame: {
     aspectRatio: 1.55,
     backgroundColor: colors.primarySoft,
-    borderRadius: 19,
-    marginTop: 16,
+    borderRadius: radii.md,
+    marginTop: spacing.md,
     overflow: 'hidden',
     width: '100%',
   },
@@ -75,7 +75,7 @@ const styles = StyleSheet.create({
     aspectRatio: undefined,
     flexDirection: 'row',
     minHeight: 92,
-    paddingHorizontal: 17,
+    paddingHorizontal: spacing.md,
   },
   fallbackMark: {
     alignItems: 'center',
@@ -91,7 +91,7 @@ const styles = StyleSheet.create({
   },
   fallbackCopy: {
     flex: 1,
-    marginLeft: 12,
+    marginLeft: spacing.sm,
   },
   fallbackTitle: {
     color: colors.primaryDark,
@@ -101,6 +101,6 @@ const styles = StyleSheet.create({
   fallbackText: {
     color: colors.inkMuted,
     fontSize: 11,
-    marginTop: 3,
+    marginTop: spacing.xxs,
   },
 });

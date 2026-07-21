@@ -2,22 +2,23 @@ import { StyleSheet, View } from 'react-native';
 
 import { colors } from '../theme/colors';
 import { radii, spacing } from '../theme/tokens';
+import { Shimmer } from './Shimmer';
 
 function SkeletonCard() {
   return (
     <View style={styles.card}>
       <View style={styles.row}>
-        <View style={styles.avatar} />
+        <Shimmer style={styles.avatar} />
         <View style={styles.authorLines}>
-          <View style={[styles.line, styles.name]} />
-          <View style={[styles.line, styles.meta]} />
+          <Shimmer style={[styles.line, styles.name]} />
+          <Shimmer style={[styles.line, styles.meta]} />
         </View>
       </View>
-      <View style={[styles.line, styles.bodyLong]} />
-      <View style={[styles.line, styles.bodyMedium]} />
-      <View style={[styles.line, styles.bodyShort]} />
+      <Shimmer style={[styles.line, styles.bodyLong]} />
+      <Shimmer style={[styles.line, styles.bodyMedium]} />
+      <Shimmer style={[styles.line, styles.bodyShort]} />
       <View style={styles.divider} />
-      <View style={[styles.line, styles.action]} />
+      <Shimmer style={[styles.line, styles.action]} />
     </View>
   );
 }
@@ -33,7 +34,7 @@ export function FeedSkeleton() {
 
 const styles = StyleSheet.create({
   container: {
-    paddingTop: 4,
+    paddingTop: spacing.xxs,
   },
   card: {
     backgroundColor: colors.surface,
@@ -55,33 +56,33 @@ const styles = StyleSheet.create({
   },
   authorLines: {
     flex: 1,
-    marginLeft: 12,
+    marginLeft: spacing.sm,
   },
   line: {
     backgroundColor: colors.surfaceMuted,
-    borderRadius: 6,
-    height: 11,
+    borderRadius: radii.sm,
+    height: spacing.sm,
   },
   name: {
     width: '42%',
   },
   meta: {
-    marginTop: 7,
+    marginTop: spacing.xs,
     width: '31%',
   },
   bodyLong: {
-    height: 13,
-    marginTop: 23,
+    height: spacing.sm,
+    marginTop: spacing.lg,
     width: '96%',
   },
   bodyMedium: {
-    height: 13,
-    marginTop: 9,
+    height: spacing.sm,
+    marginTop: spacing.xs,
     width: '84%',
   },
   bodyShort: {
-    height: 13,
-    marginTop: 9,
+    height: spacing.sm,
+    marginTop: spacing.xs,
     width: '52%',
   },
   divider: {

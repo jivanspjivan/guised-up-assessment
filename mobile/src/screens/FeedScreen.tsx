@@ -1,6 +1,5 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import {
-  ActivityIndicator,
   Animated,
   Alert,
   FlatList,
@@ -16,6 +15,7 @@ import { StatusBar } from 'expo-status-bar';
 import { PostCard } from '../components/PostCard';
 import { FeedSkeleton } from '../components/FeedSkeleton';
 import { SearchBar } from '../components/SearchBar';
+import { Shimmer } from '../components/Shimmer';
 import { StateMessage } from '../components/StateMessage';
 import { useFeed } from '../hooks/useFeed';
 import { colors } from '../theme/colors';
@@ -26,6 +26,15 @@ export function FeedScreen() {
   const feed = useFeed();
   const profileScale = useRef(new Animated.Value(1)).current;
   const settingsScale = useRef(new Animated.Value(1)).current;
+  const screenOpacity = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.timing(screenOpacity, {
+      duration: motion.fast,
+      toValue: 1,
+      useNativeDriver: true,
+    }).start();
+  }, [screenOpacity]);
 
   const animateHeaderAction = (value: Animated.Value, toValue: number) => {
     Animated.timing(value, {
@@ -49,18 +58,7 @@ export function FeedScreen() {
 
   const emptyState = () => {
     if (feed.initialLoading || feed.searchLoading) {
-      if (feed.initialLoading && !feed.isSearchMode) {
-        return <FeedSkeleton />;
-      }
-
-      return (
-        <View style={styles.loadingState}>
-          <ActivityIndicator color={colors.primary} size="large" />
-          <Text style={styles.loadingText}>
-            {feed.isSearchMode ? 'Finding meaningful matches…' : 'Building your real feed…'}
-          </Text>
-        </View>
-      );
+      return <FeedSkeleton />;
     }
 
     if (feed.error) {
@@ -69,8 +67,8 @@ export function FeedScreen() {
           actionLabel="Try again"
           message={feed.error}
           onAction={feed.retry}
-          symbol="!"
           title="We lost the connection"
+          variant="error"
         />
       );
     }
@@ -79,8 +77,8 @@ export function FeedScreen() {
       return (
         <StateMessage
           message="Try describing the feeling, place, or story you want to find."
-          symbol="⌕"
           title="No meaningful matches yet"
+          variant="search"
         />
       );
     }
@@ -90,8 +88,8 @@ export function FeedScreen() {
         actionLabel="Refresh"
         message="New honest moments will appear here when people share them."
         onAction={feed.refresh}
-        symbol="○"
         title="Your feed is quiet"
+        variant="empty"
       />
     );
   };
@@ -99,6 +97,7 @@ export function FeedScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <StatusBar style="dark" />
+      <Animated.View style={[styles.screen, { opacity: screenOpacity }] }>
       <FlatList
         contentContainerStyle={[
           styles.content,
@@ -111,8 +110,8 @@ export function FeedScreen() {
         ListEmptyComponent={emptyState}
         ListFooterComponent={
           feed.loadingMore ? (
-            <View style={styles.footerLoader}>
-              <ActivityIndicator color={colors.primary} />
+            <View accessibilityLabel="Loading more posts" style={styles.footerLoader}>
+              <Shimmer style={styles.footerLoadingMark} />
               <Text style={styles.footerText}>Loading more connections…</Text>
             </View>
           ) : feed.posts.length > 0 && !feed.hasMore && !feed.isSearchMode ? (
@@ -200,9 +199,15 @@ export function FeedScreen() {
             {feed.error && feed.posts.length > 0 ? (
               <View style={styles.errorBanner}>
                 <Text style={styles.errorText}>{feed.error}</Text>
-                <Text onPress={feed.retry} style={styles.retryText}>
-                  Retry
-                </Text>
+                <Pressable
+                  accessibilityLabel="Retry loading feed"
+                  accessibilityRole="button"
+                  hitSlop={8}
+                  onPress={feed.retry}
+                  style={({ pressed }) => pressed && styles.retryPressed}
+                >
+                  <Text style={styles.retryText}>Retry</Text>
+                </Pressable>
               </View>
             ) : null}
             {feed.reactionError ? (
@@ -225,7 +230,12 @@ export function FeedScreen() {
         }
         renderItem={renderPost}
         showsVerticalScrollIndicator={false}
+        initialNumToRender={5}
+        maxToRenderPerBatch={6}
+        updateCellsBatchingPeriod={40}
+        windowSize={7}
       />
+      </Animated.View>
     </SafeAreaView>
   );
 }
@@ -233,6 +243,9 @@ export function FeedScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     backgroundColor: colors.canvas,
+    flex: 1,
+  },
+  screen: {
     flex: 1,
   },
   content: {
@@ -394,16 +407,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
   },
-  loadingState: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 70,
-  },
-  loadingText: {
-    color: colors.inkMuted,
-    fontSize: 14,
-    marginTop: 15,
-  },
   footerLoader: {
     alignItems: 'center',
     flexDirection: 'row',
@@ -414,6 +417,12 @@ const styles = StyleSheet.create({
     color: colors.inkMuted,
     fontSize: 12,
     marginLeft: 10,
+  },
+  footerLoadingMark: {
+    backgroundColor: colors.primarySoft,
+    borderRadius: radii.pill,
+    height: spacing.xs,
+    width: spacing.xs,
   },
   endText: {
     color: colors.inkMuted,
@@ -441,6 +450,9 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '800',
     marginLeft: 10,
+  },
+  retryPressed: {
+    opacity: 0.6,
   },
   reactionError: {
     backgroundColor: colors.dangerSoft,
