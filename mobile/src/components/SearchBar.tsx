@@ -1,8 +1,9 @@
-import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Animated, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { colors } from '../theme/colors';
-import { radii, sizing, spacing } from '../theme/tokens';
+import { motion, radii, sizing, spacing } from '../theme/tokens';
+import { Shimmer } from './Shimmer';
 
 type Props = {
   value: string;
@@ -12,9 +13,25 @@ type Props = {
 
 export function SearchBar({ value, onChangeText, loading }: Props) {
   const [focused, setFocused] = useState(false);
+  const focusScale = useRef(new Animated.Value(1)).current;
+
+  const setFocusState = (nextFocused: boolean) => {
+    setFocused(nextFocused);
+    Animated.timing(focusScale, {
+      duration: motion.fast,
+      toValue: nextFocused ? 1.006 : 1,
+      useNativeDriver: true,
+    }).start();
+  };
 
   return (
-    <View style={[styles.container, focused && styles.containerFocused]}>
+    <Animated.View
+      style={[
+        styles.container,
+        focused && styles.containerFocused,
+        { transform: [{ scale: focusScale }] },
+      ]}
+    >
       <View style={styles.iconWrap} accessibilityElementsHidden>
         <Text style={styles.icon}>⌕</Text>
       </View>
@@ -22,9 +39,10 @@ export function SearchBar({ value, onChangeText, loading }: Props) {
         accessibilityLabel="Search posts by meaning"
         autoCapitalize="none"
         autoCorrect
-        onBlur={() => setFocused(false)}
+        maxFontSizeMultiplier={1.35}
+        onBlur={() => setFocusState(false)}
         onChangeText={onChangeText}
-        onFocus={() => setFocused(true)}
+        onFocus={() => setFocusState(true)}
         placeholder="Try “funny travel stories”"
         placeholderTextColor={colors.placeholder}
         returnKeyType="search"
@@ -32,7 +50,7 @@ export function SearchBar({ value, onChangeText, loading }: Props) {
         style={styles.input}
         value={value}
       />
-      {loading ? <ActivityIndicator color={colors.primary} size="small" /> : null}
+      {loading ? <Shimmer style={styles.loadingDot} /> : null}
       {value.length > 0 && !loading ? (
         <Pressable
           accessibilityLabel="Clear search"
@@ -44,7 +62,7 @@ export function SearchBar({ value, onChangeText, loading }: Props) {
           <Text style={styles.clearText}>×</Text>
         </Pressable>
       ) : null}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -88,6 +106,13 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14,
     paddingVertical: 0,
+  },
+  loadingDot: {
+    backgroundColor: colors.primary,
+    borderRadius: radii.pill,
+    height: spacing.xs,
+    marginHorizontal: spacing.xs,
+    width: spacing.xs,
   },
   clearButton: {
     alignItems: 'center',

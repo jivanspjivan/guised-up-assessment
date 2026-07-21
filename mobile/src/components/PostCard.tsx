@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react';
+import { memo, useRef, useState } from 'react';
 import {
   Animated,
+  LayoutAnimation,
   type NativeSyntheticEvent,
   Pressable,
   StyleSheet,
@@ -33,7 +34,7 @@ function initials(name: string): string {
 
 const avatarColors = [colors.primary, colors.accent, '#556C8A', '#795B7D'] as const;
 
-export function PostCard({ post, reacted, reactionPending, onReact }: Props) {
+export const PostCard = memo(function PostCard({ post, reacted, reactionPending, onReact }: Props) {
   const [expanded, setExpanded] = useState(false);
   const [textMeasured, setTextMeasured] = useState(false);
   const [canExpand, setCanExpand] = useState(false);
@@ -53,6 +54,14 @@ export function PostCard({ post, reacted, reactionPending, onReact }: Props) {
       setCanExpand(event.nativeEvent.lines.length > 5);
       setTextMeasured(true);
     }
+  };
+
+  const toggleExpanded = () => {
+    LayoutAnimation.configureNext({
+      duration: motion.fast,
+      update: { type: LayoutAnimation.Types.easeInEaseOut },
+    });
+    setExpanded((current) => !current);
   };
 
   return (
@@ -98,7 +107,8 @@ export function PostCard({ post, reacted, reactionPending, onReact }: Props) {
         <Pressable
           accessibilityLabel={expanded ? 'Show less post text' : 'Read more post text'}
           accessibilityRole="button"
-          onPress={() => setExpanded((current) => !current)}
+          accessibilityState={{ expanded }}
+          onPress={toggleExpanded}
           style={({ pressed }) => [styles.readMoreButton, pressed && styles.pressed]}
         >
           <Text style={styles.readMoreText}>{expanded ? 'Show less' : 'Read more'}</Text>
@@ -137,7 +147,7 @@ export function PostCard({ post, reacted, reactionPending, onReact }: Props) {
       </View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   card: {
@@ -193,10 +203,12 @@ const styles = StyleSheet.create({
     color: colors.ink,
     fontSize: 15,
     fontWeight: '700',
+    lineHeight: 20,
   },
   meta: {
     color: colors.inkMuted,
     fontSize: 12,
+    lineHeight: 16,
     marginTop: spacing.xxs,
   },
   matchBadge: {
