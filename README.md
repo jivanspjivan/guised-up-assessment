@@ -9,7 +9,7 @@ backend/             Laravel API and ranking logic
 embedding-service/   Python FastAPI embedding service
 mobile/              Expo React Native TypeScript app
 docs/                Technical design and Git workflow
-sql/                 Raw SQL assessment answers (next milestone)
+sql/                 Raw PostgreSQL assessment answers
 ```
 
 ## Current Status
@@ -17,6 +17,8 @@ sql/                 Raw SQL assessment answers (next milestone)
 The full feed flow is implemented end to end: Sanctum authentication, post embeddings, relationship-aware ranking, semantic search, paginated feed loading, reactions, polished loading/empty/error states, and an accessible Expo mobile experience. The application has been verified against PostgreSQL with `pgvector`, the Python embedding service, and a Neon-hosted database.
 
 See [Technical Solution Document](docs/TSD.md), [Function and File Flow](docs/FUNCTION_FLOW.md), and [Git Workflow](docs/GIT_WORKFLOW.md).
+
+The four required SQL challenge answers are available in [`sql/queries.sql`](sql/queries.sql) and have been validated against PostgreSQL/Neon.
 
 ## Prerequisites
 
