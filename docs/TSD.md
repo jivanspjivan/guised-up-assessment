@@ -436,7 +436,7 @@ The final backend suite passes **33 tests with 121 assertions**, including authe
 
 The mobile project passes strict TypeScript checking, Expo Doctor, and an Android production export. The four raw SQL challenge queries were executed read-only against Neon; D1 and D2 returned seed data, while D3 and D4 correctly returned empty sets for a dataset without viral or spam behavior.
 
-Manual end-to-end verification confirmed a 20-item first feed page, a second page for infinite scrolling, and 10 semantic results for the query `funny` after seed embeddings were backfilled.
+Manual end-to-end verification confirmed 6 users, 36 realistic synthetic posts with embeddings, 27 interactions, a 20-item first feed page, a 16-item second page, and 10 semantic results for `funny travel stories`.
 
 ## 14. Observability Outline
 
@@ -509,7 +509,7 @@ Human responsibility remained with Jivan Paratpure: choosing the product directi
 - Natural-language search is semantic, but date phrases such as “last week” are not converted into structured SQL filters in this one-day scope.
 - Page-based pagination matches the brief. Production should use cursor/snapshot pagination to make ordering stable while ranking inputs change.
 - Neon is verified as the hosted PostgreSQL/pgvector database. A pooled connection and deployed API would reduce development-network and cold-start latency.
-- Seed embeddings were backfilled during Neon verification. A fixture command should make that process reproducible without coupling normal database seeding to Python availability.
+- PostgreSQL seeding generates real embeddings synchronously for a reproducible demonstration. At production scale, fixture generation and post embedding should move to resumable background jobs rather than making seeding depend on Python availability.
 
 ## 19. Submission Checklist
 
