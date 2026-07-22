@@ -60,6 +60,7 @@ export function useFeed() {
       setFeedPosts(response.data);
       setPage(response.meta.current_page);
       setHasMore(response.meta.current_page < response.meta.last_page);
+      setFeedError(null);
     } catch (error) {
       setFeedError(messageFrom(error));
     } finally {
@@ -87,7 +88,10 @@ export function useFeed() {
     setSearchError(null);
 
     void searchPosts(debouncedQuery, controller.signal)
-      .then((response) => setSearchResults(response.data))
+      .then((response) => {
+        setSearchResults(response.data);
+        setSearchError(null);
+      })
       .catch((error: unknown) => {
         if (error instanceof Error && error.name === 'AbortError') {
           return;
@@ -112,12 +116,14 @@ export function useFeed() {
 
     loadingPageRef.current = true;
     setLoadingMore(true);
+    setFeedError(null);
 
     try {
       const response = await fetchFeed(page + 1);
       setFeedPosts((current) => mergeUnique(current, response.data));
       setPage(response.meta.current_page);
       setHasMore(response.meta.current_page < response.meta.last_page);
+      setFeedError(null);
     } catch (error) {
       setFeedError(messageFrom(error));
     } finally {
